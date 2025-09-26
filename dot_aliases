@@ -1,0 +1,52 @@
+# ls
+alias ll='ls -alF --color'
+alias la='ls -A --color'
+alias l='ls -CF --color'
+
+if command -v eza &> /dev/null
+then
+    alias ll='eza -alF --color --icons=always'
+    alias la='eza -A --color --icons=always'
+    alias l='eza -CF --color --icons=always'
+    alias ls='eza --color --icons=always'
+fi
+
+# docker-compose
+alias dcu='docker compose --compatibility up -d'
+alias dcp='docker compose pull'
+alias dcd='docker compose down --remove-orphans'
+alias dcl='docker compose logs -f --tail=50'
+alias dcr='docker compose restart'
+alias dc='docker compose'
+alias ykman="$HOME/Downloads/yubikey-manager-qt.AppImage ykman"
+alias ykman="$HOME/Downloads/yubikey-manager-qt.AppImage ykman"
+alias ykman="$HOME/Downloads/yubikey-manager-qt-1.2.4b-linux.AppImage ykman"
+
+git() {
+	if [ "$PWD" = "$HOME" ]; then
+		command git --git-dir="$HOME/.dots" --work-tree="$HOME" "$@"
+	else
+		command git "$@"
+	fi
+}
+
+dots() {
+	command git --git-dir="$HOME/.dots" --work-tree="$HOME" "$@"
+}
+
+# bat
+if command -v bat &> /dev/null
+then
+   alias cat='bat'
+fi
+
+if command -v dust &> /dev/null
+then
+    alias du='dust'
+fi
+
+if command -v duf &> /dev/null
+then
+    alias df='duf'
+fi
+
