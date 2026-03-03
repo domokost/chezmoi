@@ -9,11 +9,12 @@ zinit load zdharma-continuum/history-search-multi-word
 zinit light zdharma-continuum/fast-syntax-highlighting
 zinit light zsh-users/zsh-completions
 zinit light zsh-users/zsh-autosuggestions
-zinit light Aloxaf/fzf-tab
+
+eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 
 autoload -U compinit && compinit
 
-eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+zinit light Aloxaf/fzf-tab
 
 # Custom alias definitions.
 if [ -f ~/.aliases ]; then
@@ -62,3 +63,4 @@ eval "$(zoxide init --cmd cd zsh)"
 if command -v tmux &> /dev/null && [ -n "$PS1" ] && [[ ! "$TERM" =~ screen ]] && [[ ! "$TERM" =~ tmux ]] && [ -z "$TMUX" ]; then
   exec tmux new-session -A -s main
 fi
+export PATH="$HOME/.local/bin:$PATH"
