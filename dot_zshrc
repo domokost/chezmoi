@@ -3,63 +3,62 @@ ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
 [ ! -d $ZINIT_HOME/.git ] && git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
 source "${ZINIT_HOME}/zinit.zsh"
 
-# Plugin history-search-multi-word loaded with investigating.
-zinit load zdharma-continuum/history-search-multi-word
+# History
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+mkdir -p "${HISTFILE:h}"
+HISTSIZE=50000
+SAVEHIST=$HISTSIZE
+setopt extended_history
+setopt sharehistory
+setopt hist_ignore_space
+setopt hist_ignore_all_dups
+setopt hist_find_no_dups
 
-zinit light zdharma-continuum/fast-syntax-highlighting
+# Completions: add fpath entries first, then compinit (full rebuild at most once a day)
+zinit ice blockf
 zinit light zsh-users/zsh-completions
-zinit light zsh-users/zsh-autosuggestions
+[ -d "$HOMEBREW_PREFIX/share/zsh/site-functions" ] && fpath=("$HOMEBREW_PREFIX/share/zsh/site-functions" $fpath)
 
-eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+_zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
+mkdir -p "${_zcompdump:h}"
+autoload -Uz compinit
+if [[ -n ${_zcompdump}(#qN.mh+24) ]]; then
+  compinit -d "$_zcompdump"
+else
+  compinit -C -d "$_zcompdump"
+fi
 
-autoload -U compinit && compinit
+# Completion styling
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+zstyle ':completion:*' menu no
+zstyle ':completion:*:descriptions' format '[%d]'
+zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'
+zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'eza -1 --color=always $realpath'
 
+# fzf-tab must load right after compinit
 zinit light Aloxaf/fzf-tab
+
+# Loaded after the first prompt (turbo) to keep startup fast
+zinit wait lucid for \
+  atload'_zsh_autosuggest_start; bindkey "^f" autosuggest-accept' zsh-users/zsh-autosuggestions \
+  zdharma-continuum/fast-syntax-highlighting
 
 # Custom alias definitions.
 if [ -f ~/.aliases ]; then
     . ~/.aliases
 fi
 
-# Load starship theme
-# line 1: `starship` binary as command, from github release
-# line 2: starship setup at clone(create init.zsh, completion)
-# line 3: pull behavior same as clone, source init.zsh
-zinit ice as"command" from"gh-r" \
-          atclone"./starship init zsh > init.zsh; ./starship completions zsh > _starship" \
-          atpull"%atclone" src"init.zsh"
-zinit light starship/starship
+command -v starship >/dev/null && eval "$(starship init zsh)"
 
-bindkey '^f' autosuggest-accept
 bindkey '^p' history-search-backward
 bindkey '^n' history-search-forward
-# History
-HISTSIZE=5000
-HISTFILE=~/zsh_history
-SAVEHIST=$HISTSIZE
-HISTDUP=erase
-setopt appendhistory
-setopt sharehistory
-setopt hist_ignore_space
-setopt hist_ignore_all_dups
-setopt hist_save_no_dups
-setopt hist_ignore_dups
-setopt hist_find_no_dups
 
+command -v fzf >/dev/null && eval "$(fzf --zsh)"
+command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
 
-# Completion styling
-zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
-zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
-zstyle ':completion:*' menu no
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
-zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
-
-
-eval "$(fzf --zsh)" 2>/dev/null
-
-eval "$(zoxide init --cmd cd zsh)"
-
-if command -v tmux &> /dev/null && [ -n "$PS1" ] && [[ ! "$TERM" =~ screen ]] && [[ ! "$TERM" =~ tmux ]] && [ -z "$TMUX" ]; then
-  exec tmux new-session -A -s main
+# Attach to the main tmux session in interactive terminals only (not VS Code,
+# not scripted/non-tty shells). If tmux fails, the shell stays usable.
+if command -v tmux >/dev/null && [[ -t 0 && -t 1 && -z $TMUX && $TERM != (screen|tmux)* && $TERM_PROGRAM != vscode ]]; then
+  tmux new-session -A -s main && exit
 fi
-export PATH="$HOME/.local/bin:$PATH"

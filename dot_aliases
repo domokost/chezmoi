@@ -7,7 +7,7 @@ if command -v eza &> /dev/null
 then
     alias ll='eza -alF --color --icons=always'
     alias la='eza -A --color --icons=always'
-    alias l='eza -CF --color --icons=always'
+    alias l='eza -F --color --icons=always'
     alias ls='eza --color --icons=always'
 fi
 
@@ -22,7 +22,7 @@ alias dc='docker compose'
 # bat
 if command -v bat &> /dev/null
 then
-   alias cat='bat'
+   alias cat='bat --paging=never'
 fi
 
 if command -v dust &> /dev/null
@@ -35,3 +35,7 @@ then
     alias df='duf'
 fi
 
+if command -v lazygit &> /dev/null
+then
+    alias lg='lazygit'
+fi
