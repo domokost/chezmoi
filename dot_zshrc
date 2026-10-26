@@ -87,5 +87,5 @@ command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
 # Attach to the main tmux session in interactive terminals only (not VS Code,
 # not scripted/non-tty shells). If tmux fails, the shell stays usable.
 if command -v tmux >/dev/null && [[ -t 0 && -t 1 && -z $TMUX && $TERM != (screen|tmux)* && $TERM_PROGRAM != vscode ]]; then
-  tmux new-session -A -s main && exit
+  tmux -u new-session -A -s main && exit
 fi

@@ -1,5 +1,9 @@
-: "${LANG:=C.utf8}"
-export LANG
+# Powerline/Nerd Font glyphs are multibyte: force a UTF-8 locale if the login
+# (e.g. ssh or a console) handed us LANG=C/POSIX or nothing.
+case "${LANG:-}" in
+  *[Uu][Tt][Ff]-8|*[Uu][Tt][Ff]8) ;;
+  *) export LANG=C.utf8 ;;
+esac
 
 typeset -U path
 path=("$HOME/.local/bin" $path)
