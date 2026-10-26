@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A [chezmoi](https://www.chezmoi.io/) source directory for personal dotfiles (Debian/Ubuntu + Homebrew on Linux). There is no build, lint, or test suite. Files here are templates for `$HOME`, using chezmoi's naming: `dot_foo` → `~/.foo`, `executable_` prefix → mode +x, `dot_config/...` → `~/.config/...`. Edit the source files here, never the applied copies in `$HOME`.
+A [chezmoi](https://www.chezmoi.io/) source directory for personal dotfiles (Debian/Ubuntu + Homebrew on Linux; also Omarchy/Arch via pacman). There is no build, lint, or test suite. Files here are templates for `$HOME`, using chezmoi's naming: `dot_foo` → `~/.foo`, `executable_` prefix → mode +x, `dot_config/...` → `~/.config/...`. Edit the source files here, never the applied copies in `$HOME`.
 
 ## Commands
 
@@ -21,3 +21,11 @@ A [chezmoi](https://www.chezmoi.io/) source directory for personal dotfiles (Deb
 - `.chezmoiignore` keeps `README.md`/`CLAUDE.md` out of `$HOME`.
 - **Neovim**: `dot_config/nvim/` is a LazyVim starter config. Custom changes live in `lua/config/` (options, keymaps, autocmds) and `lua/plugins/` (one spec file per plugin tweak); `lazy-lock.json` pins plugin versions. Lua is formatted per `stylua.toml`.
 - **Prompt**: `dot_config/starship.toml`; also `dot_vimrc`.
+
+## Omarchy / Arch
+
+- `.chezmoiignore` and `dot_bashrc.tmpl` branch on `.chezmoi.osRelease.id`. On `omarchy` the repo does NOT manage `.config/nvim`, `tmux.conf`, `starship.toml` or tmux plugins (Omarchy's own theme stays), and `~/.bashrc` keeps the Omarchy bootstrap block.
+- Bash stays the login shell on Omarchy; `~/.bashrc` ends with a guarded `exec zsh` (opt out: `touch ~/.config/no-zsh` or `NO_ZSH=1`). `dot_config/zsh/omarchy.zsh` (Omarchy only) ports the env vars, `mise activate zsh` and aliases that zsh does not inherit from `$OMARCHY_PATH/default/bash/*`.
+- `.zshrc` skips the tmux auto-attach when `/usr/share/omarchy` exists.
+- `install-dotfiles` uses pacman instead of apt+Homebrew when `apt-get` is absent and `pacman` is present, and does not chsh on Omarchy.
+- Keep Debian/Ubuntu working: any Omarchy-only logic must be gated on the os id or on `/usr/share/omarchy`.

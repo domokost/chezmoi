@@ -13,3 +13,10 @@ This installs apt prerequisites, Homebrew, the CLI tools the config uses
 dotfiles with chezmoi, bootstraps zinit and LazyVim, and switches the login
 shell to zsh. Once applied it is available as `~/.local/bin/install-dotfiles`
 (`--no-chsh`, `--no-nvim` to skip steps).
+
+## Omarchy / Arch
+
+`install-dotfiles` also works on Arch-based systems (pacman, no Homebrew). On
+Omarchy the theme-related files (nvim, tmux.conf, starship.toml) are left to
+Omarchy, bash remains the login shell and starts zsh interactively
+(`touch ~/.config/no-zsh` to opt out).

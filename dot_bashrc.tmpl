@@ -1,3 +1,6 @@
+{{- $osid := "" -}}
+{{- if hasKey .chezmoi "osRelease" }}{{ $osid = .chezmoi.osRelease.id }}{{ end -}}
+{{- $omarchy := eq $osid "omarchy" -}}
 # ~/.bashrc: executed by bash(1) for non-login shells.
 # see /usr/share/doc/bash/examples/startup-files (in the package bash-doc)
 # for examples
@@ -7,7 +10,18 @@
 #    *i*) ;;
 #      *) return;;
 #esac
-
+{{ if $omarchy }}
+# /etc/omarchy.conf is written by omarchy-dev-link. When absent, force the
+# package default instead of preserving a stale inherited dev-link value before
+# we decide which rc file to source.
+if [[ -f /etc/omarchy.conf ]]; then
+  source /etc/omarchy.conf
+  export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+else
+  export OMARCHY_PATH=/usr/share/omarchy
+fi
+source "$OMARCHY_PATH/default/bash/rc"
+{{ end }}
 # don't put duplicate lines or lines starting with space in the history.
 # See bash(1) for more options
 HISTCONTROL=ignoreboth
@@ -22,7 +36,7 @@ shopt -s cmdhist
 PROMPT_COMMAND='history -a'
 
 # for setting history length see HISTSIZE and HISTFILESIZE in bash(1)
-HISTSIZE=100000
+HISTSIZE={{ if $omarchy }}500000{{ else }}100000{{ end }}
 HISTFILESIZE=100000
 
 # Avoid duplicate entries
@@ -155,3 +169,11 @@ then
 fi
 
 command -v fzf &> /dev/null && eval "$(fzf --bash)"
+{{ if $omarchy }}
+# Omarchy keeps bash as the login shell (its tooling and session env expect it);
+# interactive terminals hand off to zsh. Opt out: touch ~/.config/no-zsh or NO_ZSH=1.
+if [[ $- == *i* && -t 0 && -t 1 && ${TERM:-dumb} != dumb && -z ${ZSH_VERSION:-} && -z ${NO_ZSH:-} \
+      && ! -e ~/.config/no-zsh && $TERM_PROGRAM != vscode ]] && command -v zsh >/dev/null; then
+  exec zsh
+fi
+{{ end -}}

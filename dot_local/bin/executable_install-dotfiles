@@ -8,6 +8,8 @@
 #
 # Idempotent: safe to re-run. Targets Debian/Ubuntu (apt) + Homebrew on Linux,
 # which is what ~/.zshrc and ~/.bashrc expect (/home/linuxbrew/.linuxbrew).
+# On Arch-based systems (pacman, e.g. Omarchy) everything comes from pacman, no
+# Homebrew; on Omarchy the login shell stays bash (~/.bashrc hands off to zsh).
 
 set -euo pipefail
 
@@ -16,6 +18,14 @@ BREW_BIN="/home/linuxbrew/.linuxbrew/bin/brew"
 
 APT_PACKAGES=(build-essential procps curl file git zsh)
 BREW_PACKAGES=(chezmoi neovim tmux fzf zoxide eza bat dust duf ripgrep fd lazygit starship)
+PACMAN_PACKAGES=(git curl zsh chezmoi neovim tmux fzf zoxide eza bat dust duf ripgrep fd lazygit starship)
+
+use_pacman=0
+if ! command -v apt-get >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
+  use_pacman=1
+fi
+is_omarchy=0
+[ -d /usr/share/omarchy ] && is_omarchy=1
 
 do_chsh=1
 do_nvim=1
@@ -47,6 +57,12 @@ install_apt_packages() {
   log "Installing system packages"
   $SUDO apt-get update
   $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y "${APT_PACKAGES[@]}"
+}
+
+install_pacman_packages() {
+  [ -n "$SUDO" ] || die "sudo is required to install: ${PACMAN_PACKAGES[*]}"
+  log "Installing pacman packages"
+  $SUDO pacman -S --needed --noconfirm "${PACMAN_PACKAGES[@]}"
 }
 
 install_brew() {
@@ -102,12 +118,20 @@ set_default_shell() {
   $SUDO chsh -s "$zsh_path" "$USER" || warn "chsh failed; run: chsh -s $zsh_path"
 }
 
-install_apt_packages
-install_brew
-install_brew_packages
+if [ "$use_pacman" -eq 1 ]; then
+  install_pacman_packages
+else
+  install_apt_packages
+  install_brew
+  install_brew_packages
+fi
 apply_dotfiles
 bootstrap_zsh
 [ "$do_nvim" -eq 0 ] || bootstrap_nvim
-[ "$do_chsh" -eq 0 ] || set_default_shell
+if [ "$is_omarchy" -eq 1 ]; then
+  log "Omarchy detected: keeping bash as the login shell (~/.bashrc starts zsh; opt out with: touch ~/.config/no-zsh)"
+elif [ "$do_chsh" -eq 1 ]; then
+  set_default_shell
+fi
 
 log "Done. Log out and back in (or run: exec zsh) to start using the new shell."

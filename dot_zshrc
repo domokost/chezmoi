@@ -71,6 +71,9 @@ zinit wait lucid for \
   atload'_zsh_autosuggest_start; bindkey "^f" autosuggest-accept' zsh-users/zsh-autosuggestions \
   atload'_hackerman_fsh' zdharma-continuum/fast-syntax-highlighting
 
+# Omarchy glue (env, mise, aliases); only present on Omarchy
+[ -r ~/.config/zsh/omarchy.zsh ] && source ~/.config/zsh/omarchy.zsh
+
 # Custom alias definitions.
 if [ -f ~/.aliases ]; then
     . ~/.aliases
@@ -85,7 +88,7 @@ command -v fzf >/dev/null && eval "$(fzf --zsh)"
 command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
 
 # Attach to the main tmux session in interactive terminals only (not VS Code,
-# not scripted/non-tty shells). If tmux fails, the shell stays usable.
-if command -v tmux >/dev/null && [[ -t 0 && -t 1 && -z $TMUX && $TERM != (screen|tmux)* && $TERM_PROGRAM != vscode ]]; then
+# not scripted/non-tty shells, not Omarchy, which has its own tmux binding). If tmux fails, the shell stays usable.
+if [[ ! -d ${OMARCHY_PATH:-/usr/share/omarchy} ]] && command -v tmux >/dev/null && [[ -t 0 && -t 1 && -z $TMUX && $TERM != (screen|tmux)* && $TERM_PROGRAM != vscode ]]; then
   tmux -u new-session -A -s main && exit
 fi
