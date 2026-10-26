@@ -52,6 +52,20 @@ endif
 syntax on
 set termguicolors
 
+" Hackerman (omarchy) palette with a darker background, applied over the colorscheme
+augroup hackerman
+  autocmd!
+  autocmd ColorScheme * highlight Normal guifg=#ddf7ff guibg=#05060b
+        \| highlight NonText guifg=#2d3450 guibg=#05060b
+        \| highlight Visual guibg=#1f253a
+        \| highlight CursorLine guibg=#121626
+        \| highlight ColorColumn guibg=#0b0e19
+        \| highlight LineNr guifg=#454d6b
+        \| highlight CursorLineNr guifg=#82fb9c
+        \| highlight Comment guifg=#5f6a8c
+        \| highlight Search guifg=#05060b guibg=#82fb9c
+augroup END
+
 set background=dark     " Set background
 colorscheme catppuccin_mocha    " Set color scheme
 

@@ -39,10 +39,37 @@ zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'eza -1 --color=always $real
 # fzf-tab must load right after compinit
 zinit light Aloxaf/fzf-tab
 
+# Hackerman (omarchy) palette, darker background
+#   bg #05060b  text #ddf7ff  accent #82fb9c  cyan #7cf8f7  blue #829dd4  muted #5f6a8c
+export BAT_THEME=ansi
+export LS_COLORS="di=1;38;2;130;157;212:ln=38;2;124;248;247:ex=1;38;2;130;251;156:so=38;2;205;219;244:pi=38;2;80;247;212:bd=38;2;80;247;212:cd=38;2;80;247;212:or=38;2;255;92;122:mi=38;2;255;92;122"
+export EZA_COLORS="da=38;2;95;106;140:sn=38;2;130;251;156:uu=38;2;130;157;212:gu=38;2;130;157;212"
+export FZF_DEFAULT_OPTS="--color=bg:#05060b,bg+:#1f253a,fg:#c4d2ed,fg+:#ddf7ff,hl:#82fb9c,hl+:#82fb9c,info:#829dd4,prompt:#82fb9c,pointer:#82fb9c,marker:#50f7d4,spinner:#50f7d4,header:#5f6a8c,border:#1f253a,gutter:#05060b"
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#454d6b'
+
+_hackerman_fsh() {
+  FAST_HIGHLIGHT_STYLES[default]='fg=#ddf7ff'
+  FAST_HIGHLIGHT_STYLES[unknown-token]='fg=#ff5c7a'
+  FAST_HIGHLIGHT_STYLES[reserved-word]='fg=#86a7df'
+  FAST_HIGHLIGHT_STYLES[builtin]='fg=#50f7d4'
+  FAST_HIGHLIGHT_STYLES[command]='fg=#82fb9c'
+  FAST_HIGHLIGHT_STYLES[alias]='fg=#82fb9c'
+  FAST_HIGHLIGHT_STYLES[function]='fg=#82fb9c'
+  FAST_HIGHLIGHT_STYLES[precommand]='fg=#82fb9c,underline'
+  FAST_HIGHLIGHT_STYLES[commandseparator]='fg=#829dd4'
+  FAST_HIGHLIGHT_STYLES[path]='fg=#c4d2ed,underline'
+  FAST_HIGHLIGHT_STYLES[globbing]='fg=#a4ffec'
+  FAST_HIGHLIGHT_STYLES[single-hyphen-option]='fg=#7cf8f7'
+  FAST_HIGHLIGHT_STYLES[double-hyphen-option]='fg=#7cf8f7'
+  FAST_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#9cf7c2'
+  FAST_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#9cf7c2'
+  FAST_HIGHLIGHT_STYLES[comment]='fg=#5f6a8c'
+}
+
 # Loaded after the first prompt (turbo) to keep startup fast
 zinit wait lucid for \
   atload'_zsh_autosuggest_start; bindkey "^f" autosuggest-accept' zsh-users/zsh-autosuggestions \
-  zdharma-continuum/fast-syntax-highlighting
+  atload'_hackerman_fsh' zdharma-continuum/fast-syntax-highlighting
 
 # Custom alias definitions.
 if [ -f ~/.aliases ]; then

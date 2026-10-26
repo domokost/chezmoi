@@ -1,4 +1,4 @@
-palette = "catppuccin_mocha"
+palette = "hackerman"
 
 format = """
 [](surface0)\
@@ -7,7 +7,7 @@ $directory\
 $git_branch\
 $git_status\
 [](bg:base fg:surface1)\
-[❯ ](bg:base fg:mauve)\
+[❯ ](bg:base fg:accent)\
 """
 
 right_format =  """
@@ -20,12 +20,12 @@ $hostname\
 # You can also replace your username with a neat symbol like  to save some space
 [username]
 show_always = true
-style_user = "bg:surface0 fg:subtext1"
-style_root = "bg:red"
+style_user = "bg:surface0 fg:text"
+style_root = "bg:danger fg:base"
 format = '[$user]($style)'
 
 [directory]
-style = "bg:surface0 fg:subtext1"
+style = "bg:surface0 fg:text"
 format = "[$path]($style)"
 truncation_length = 3
 truncation_symbol = "…/"
@@ -67,43 +67,27 @@ format = "[$all_status$ahead_behind ]($style)"
 [time]
 disabled = false
 time_format = "%R" # Hour:Minute Format
-style = "bg:#33658A"
+style = "bg:surface1 fg:text"
 format = '[ ♥ $time ]($style)'
 
 [hostname]
 ssh_only = true 
 ssh_symbol = "  "
-style = "bg:surface1 fg:mauve"
+style = "bg:surface1 fg:accent"
 format = "[](surface1)[$hostname$ssh_symbol]($style)[](surface1)"
 #trim_at = "."
 disabled = false
 
-[palettes.catppuccin_mocha]
-rosewater = "#f5e0dc"
-flamingo = "#f2cdcd"
-pink = "#f5c2e7"
-mauve = "#cba6f7"
-red = "#f38ba8"
-maroon = "#eba0ac"
-peach = "#fab387"
-yellow = "#f9e2af"
-green = "#a6e3a1"
-teal = "#94e2d5"
-sky = "#89dceb"
-sapphire = "#74c7ec"
-blue = "#89b4fa"
-lavender = "#b4befe"
-text = "#cdd6f4"
-subtext1 = "#bac2de"
-subtext0 = "#a6adc8"
-overlay2 = "#9399b2"
-overlay1 = "#7f849c"
-overlay0 = "#6c7086"
-surface2 = "#585b70"
-surface1 = "#45475a"
-surface0 = "#313244"
-base = "#1e1e2e"
-mantle = "#181825"
-crust = "#11111b"
-
-
+# Hackerman (omarchy) palette, with a darker background
+[palettes.hackerman]
+base = "#05060b"
+surface0 = "#121626"
+surface1 = "#1f253a"
+text = "#ddf7ff"
+subtext = "#c4d2ed"
+accent = "#82fb9c"
+green = "#50f872"
+yellow = "#50f7d4"
+blue = "#829dd4"
+cyan = "#7cf8f7"
+danger = "#ff5c7a"
