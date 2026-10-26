@@ -1,82 +1,43 @@
 palette = "hackerman"
+add_newline = false
 
-format = """
-[](surface0)\
-$directory\
-[](bg:surface1 fg:surface0)\
-$git_branch\
-$git_status\
-[](bg:base fg:surface1)\
-[❯ ](bg:base fg:accent)\
-"""
-
-right_format =  """
-$hostname\
-"""
-
-# Disable the blank line at the start of the prompt
-# add_newline = false
-
-# You can also replace your username with a neat symbol like  to save some space
-[username]
-show_always = true
-style_user = "bg:surface0 fg:text"
-style_root = "bg:danger fg:base"
-format = '[$user]($style)'
+format = "$directory$git_branch$git_status$character"
+right_format = "$hostname"
 
 [directory]
-style = "bg:surface0 fg:text"
+style = "fg:blue"
 format = "[$path]($style)"
-truncation_length = 3
-truncation_symbol = "…/"
-
-# Here is how you can shorten some long paths by fg replacement
-# similar to mapped_locations in Oh My Posh:
-[directory.substitutions]
-"Documents" = ""
-"Downloads" = ""
-"Music" = ""
-"Pictures" = ""
-# Keep in mind that the order matters. For example:
-# "Important Documents" = "  "
-# will not be replaced, because "Documents" was already substituted before.
-# So either put "Important Documents" before "Documents" or use the substituted version:
-# "Important  " = "  "
+truncation_length = 1
+truncate_to_repo = false
 
 [git_branch]
-symbol = ""
-style = "bg:surface1 fg:green"
-format = '[ $symbol $branch ]($style)'
+symbol = ""
+style = "fg:subtext"
+format = "[ $branch]($style)"
 
+# one-character markers, nothing when the tree is clean
 [git_status]
-#style = "bg:surface1"
-#format = '[$all_status$ahead_behind]($style)'
-conflicted = "=${count}"
-ahead = "⇡${count}"
-behind = "⇣${count}"
-diverged = "⇕${ahead_count}-${behind_count}"
-untracked = "?${count}"
-stashed = "$"
-modified = "!${count}"
-staged = "+${count}"
-renamed = "+${count}"
-deleted = "✘${count}"
-style = "bg:surface1 fg:yellow"
-format = "[$all_status$ahead_behind ]($style)"
+style = "fg:cyan"
+format = "([$all_status]($style))"
+modified = "*"
+staged = "+"
+untracked = "?"
+conflicted = "="
+deleted = "*"
+renamed = "+"
+stashed = ""
+ahead = ""
+behind = ""
+diverged = ""
 
-[time]
-disabled = false
-time_format = "%R" # Hour:Minute Format
-style = "bg:surface1 fg:text"
-format = '[ ♥ $time ]($style)'
+[character]
+success_symbol = "[ ❯](fg:accent) "
+error_symbol = "[ ❯](fg:danger) "
 
 [hostname]
-ssh_only = true 
-ssh_symbol = "  "
-style = "bg:surface1 fg:accent"
-format = "[](surface1)[$hostname$ssh_symbol]($style)[](surface1)"
-#trim_at = "."
-disabled = false
+ssh_only = true
+style = "fg:subtext"
+format = "[$hostname]($style)"
 
 # Hackerman (omarchy) palette, with a darker background
 [palettes.hackerman]
