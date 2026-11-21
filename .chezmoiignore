@@ -1,2 +1,26 @@
 README.md
 CLAUDE.md
+{{- $osid := "" }}
+{{- if hasKey .chezmoi "osRelease" }}{{ $osid = .chezmoi.osRelease.id }}{{ end }}
+{{- if eq $osid "omarchy" }}
+# Omarchy owns its own look: keep the live theme, tmux and nvim setup untouched
+# (nvim: only colorscheme.lua is managed; Omarchy's theme.lua overrides the colorscheme)
+.config/nvim/init.lua
+.config/nvim/lazy-lock.json
+.config/nvim/lazyvim.json
+.config/nvim/LICENSE
+.config/nvim/README.md
+.config/nvim/.gitignore
+.config/nvim/.neoconf.json
+.config/nvim/stylua.toml
+.config/nvim/lua/config
+.config/nvim/lua/plugins/example.lua
+.config/nvim/lua/plugins/lualine.lua
+.config/nvim/lua/plugins/vim-astro.lua
+.config/nvim/lua/plugins/vim-tmux-navigator.lua
+.config/starship.toml
+.config/tmux/plugins
+{{- else }}
+# Omarchy-only glue
+.config/zsh/omarchy.zsh
+{{- end }}
