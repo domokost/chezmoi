@@ -18,7 +18,6 @@ CLAUDE.md
 .config/nvim/lua/plugins/lualine.lua
 .config/nvim/lua/plugins/vim-astro.lua
 .config/nvim/lua/plugins/vim-tmux-navigator.lua
-.config/tmux/tmux.conf
 .config/starship.toml
 .config/tmux/plugins
 {{- else }}
