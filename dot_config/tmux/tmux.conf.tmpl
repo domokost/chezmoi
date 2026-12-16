@@ -95,20 +95,29 @@ set -g @powerkit_theme_variant "dark"
 #   bg transparent (terminal #05060b)  surface #121626 / #1f253a  muted #5f6a8c  text #ddf7ff
 #   accent #82fb9c  alt #50f7d4  blue #829dd4
 set -g status-position top
-set -g status-justify centre
+set -g status-justify left
 set -g status-style "bg=default,fg=#c4d2ed"
 set -g status-left-length 100
-set -g status-right-length 100
+set -g status-right-length 150
+set -g status-interval 5
 
-set -g status-left ""
-# session name (right) turns cyan while the prefix is active
-set -g status-right "#[fg=#{?client_prefix,#50f7d4,#82fb9c},bg=default]#[fg=#05060b,bg=#{?client_prefix,#50f7d4,#82fb9c},bold] #S #[fg=#{?client_prefix,#50f7d4,#82fb9c},bg=default]"
+# Tokyo-night-tmux style layout, Hackerman colours.
+# left: session block (green, blue while prefix is active), then a thin divider
+set -g status-left "#[fg=#05060b,bg=#{?client_prefix,#50f7d4,#82fb9c},bold]  #S #[fg=#{?client_prefix,#50f7d4,#82fb9c},bg=default,nobold] "
+# right: pane path (cyan), host (blue), clock (muted)
+set -g status-right "#[fg=#7cf8f7,bg=default]󰉋 #{b:pane_current_path} #[fg=#1f253a]│ #[fg=#829dd4] #h #[fg=#1f253a]│ #[fg=#5f6a8c]󰥔 %H:%M "
 
+# no underline anywhere: the active window is shown with colour only
+set -g window-status-style "none"
+set -g window-status-current-style "none"
+set -g window-status-last-style "none"
 set -g window-status-separator ""
-set -g window-status-format "#[fg=#5f6a8c,bg=default] #I #W "
-set -g window-status-current-format "#[fg=#82fb9c,bg=default]#[fg=#05060b,bg=#82fb9c,bold]#I #W#[fg=#82fb9c,bg=default]"
-set -g window-status-activity-style "fg=#50f7d4"
-set -g window-status-bell-style "fg=#ff5c7a"
+# inactive: boxed digit (blue) + muted name
+set -g window-status-format "#[fg=#829dd4,bg=default,nobold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #[fg=#5f6a8c]#W "
+# active: surface-filled block, green digit + bright bold name
+set -g window-status-current-format "#[fg=#82fb9c,bg=#121626,bold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #[fg=#ddf7ff]#W #[fg=#121626,bg=default,nobold]"
+set -g window-status-activity-style "none"
+set -g window-status-bell-style "none"
 
 set -g pane-border-style "fg=#1f253a"
 set -g pane-active-border-style "fg=#82fb9c"
