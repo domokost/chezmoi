@@ -19,3 +19,13 @@ if [ -d /home/linuxbrew/.linuxbrew ]; then
   export MANPATH="$HOMEBREW_PREFIX/share/man${MANPATH+:$MANPATH}:"
   export INFOPATH="$HOMEBREW_PREFIX/share/info:${INFOPATH:-}"
 fi
+
+# Rust toolchain (rustup is installed with --no-modify-path; this replaces the
+# line its installer would append)
+[ -r "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+
+# systemd --user / D-Bus for sessions where PAM did not set them (su, sudo -iu, some ssh setups)
+if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$(id -u)" ]; then
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  [ -S "$XDG_RUNTIME_DIR/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+fi

@@ -12,6 +12,7 @@ A [chezmoi](https://www.chezmoi.io/) source directory for personal dotfiles (Deb
 - `chezmoi apply --dry-run --verbose` — safe check of what would change
 - `bash dot_local/bin/executable_install-dotfiles [--no-chsh] [--no-nvim]` — bootstrap script (idempotent); installed as `~/.local/bin/install-dotfiles`. Installs apt prereqs, Homebrew (`/home/linuxbrew/.linuxbrew`), brew packages (list in `BREW_PACKAGES`), applies dotfiles, bootstraps zinit and LazyVim. Keep `BREW_PACKAGES` in sync with tools the shell configs call (fzf, zoxide, eza, bat, starship, ...).
 - `bash -n dot_local/bin/executable_install-dotfiles` — syntax-check the script after editing
+- `sudo setup-server [--user NAME] [--branch REF] [--auto-reboot] [--no-docker|--no-rust|--no-claude|--no-opencode|--no-nvim]` (`dot_local/bin/executable_setup-server`) — unattended root-level server setup for Debian/Ubuntu: dev tools (apt list mirrors the `code` server), GitHub CLI + Docker from official repos, unattended-upgrades (security + -updates; no third-party repos so Docker isn't restarted), zsh login shell, a user-owned `/home/linuxbrew`, then runs `install-dotfiles --no-system --force` as the user (downloaded from `--branch`; `INSTALL_DOTFILES=path` uses a local copy for testing), rustup, Claude Code and opencode. `install-dotfiles` always backs up files it would overwrite to `~/.local/state/dotfiles-backup/`.
 
 ## Architecture
 
