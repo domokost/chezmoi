@@ -1,7 +1,10 @@
-ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
-[ ! -d $ZINIT_HOME ] && mkdir -p "$(dirname $ZINIT_HOME)"
-[ ! -d $ZINIT_HOME/.git ] && git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
-source "${ZINIT_HOME}/zinit.zsh"
+# AI coding agents (Claude Code, opencode, ...) source this file to snapshot the
+# shell environment for their command tool. Give them PATH/env, but none of the
+# interactive overrides (cd->zoxide, ls->eza, cat->bat, plugins, prompt, tmux).
+# opencode's built-in terminal (OPENCODE_TERMINAL) is for humans: keep the full UI.
+if [[ -z $OPENCODE_TERMINAL && -n ${CLAUDECODE}${OPENCODE}${AI_AGENT} ]]; then
+  _agent_shell=1
+fi
 
 # History
 HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
@@ -13,6 +16,19 @@ setopt sharehistory
 setopt hist_ignore_space
 setopt hist_ignore_all_dups
 setopt hist_find_no_dups
+
+# Omarchy glue (env, mise, aliases); only present on Omarchy
+[ -r ~/.config/zsh/omarchy.zsh ] && source ~/.config/zsh/omarchy.zsh
+
+if (( _agent_shell )); then
+  unset _agent_shell
+  return 0
+fi
+
+ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
+[ ! -d $ZINIT_HOME ] && mkdir -p "$(dirname $ZINIT_HOME)"
+[ ! -d $ZINIT_HOME/.git ] && git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
+source "${ZINIT_HOME}/zinit.zsh"
 
 # Completions: add fpath entries first, then compinit (full rebuild at most once a day)
 zinit ice blockf
@@ -71,9 +87,6 @@ zinit wait lucid for \
   atload'_zsh_autosuggest_start; bindkey "^f" autosuggest-accept' zsh-users/zsh-autosuggestions \
   atload'_hackerman_fsh' zdharma-continuum/fast-syntax-highlighting
 
-# Omarchy glue (env, mise, aliases); only present on Omarchy
-[ -r ~/.config/zsh/omarchy.zsh ] && source ~/.config/zsh/omarchy.zsh
-
 # Custom alias definitions.
 if [ -f ~/.aliases ]; then
     . ~/.aliases
@@ -89,6 +102,7 @@ command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
 
 # Attach to the main tmux session in interactive terminals only (not VS Code,
 # not scripted/non-tty shells, not Omarchy, which has its own tmux binding). If tmux fails, the shell stays usable.
-if [[ ! -d ${OMARCHY_PATH:-/usr/share/omarchy} ]] && command -v tmux >/dev/null && [[ -t 0 && -t 1 && -z $TMUX && $TERM != (screen|tmux)* && $TERM_PROGRAM != vscode ]]; then
+if [[ ! -d ${OMARCHY_PATH:-/usr/share/omarchy} ]] && command -v tmux >/dev/null && [[ -t 0 && -t 1 && -z $TMUX && $TERM != (screen|tmux)* && $TERM_PROGRAM != vscode \
+      && -z ${OPENCODE_TERMINAL}${OPENCODE}${CLAUDECODE} ]]; then
   tmux -u new-session -A -s main && exit
 fi

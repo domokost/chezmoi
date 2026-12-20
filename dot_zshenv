@@ -7,6 +7,8 @@ esac
 
 typeset -U path
 path=("$HOME/.local/bin" $path)
+# opencode's installer drops its binary here
+[ -d "$HOME/.opencode/bin" ] && path=("$HOME/.opencode/bin" $path)
 
 # Homebrew (static equivalent of `brew shellenv`, so scripts and non-login shells get it too)
 if [ -d /home/linuxbrew/.linuxbrew ]; then

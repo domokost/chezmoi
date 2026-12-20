@@ -1,15 +1,41 @@
 {{- $omarchy := false }}
 {{- if hasKey .chezmoi "osRelease" }}{{ if eq .chezmoi.osRelease.id "omarchy" }}{{ $omarchy = true }}{{ end }}{{ end -}}
 # General settings
-
-# true colour (needed for catppuccin in tmux and nvim)
-set -g default-terminal "tmux-256color"
-set -as terminal-features ",*-256color:RGB"
 set -g history-limit 50000
 set -sg escape-time 10
 set -g focus-events on
 set -g set-clipboard on
 setw -g aggressive-resize on
+
+# Terminal capabilities (tuned for TUIs such as Claude Code, opencode, nvim)
+# Inside tmux: tmux-256color. Outer terminal (Windows Terminal, WezTerm, Ghostty,
+# kitty, foot, Alacritty, ...): truecolor, undercurl, OSC 8 links, OSC 52,
+# extended keys, focus reporting and synchronized output (no flicker on redraws).
+set -g default-terminal "tmux-256color"
+set -as terminal-features ",*-256color:RGB"
+set -as terminal-features ",xterm*:RGB:usstyle:strikethrough:overline:hyperlinks:clipboard:extkeys:focus:sync"
+set -as terminal-features ",alacritty*:RGB:usstyle:hyperlinks:extkeys:sync,foot*:RGB:usstyle:hyperlinks:extkeys:sync"
+set -as terminal-features ",xterm-kitty:RGB:usstyle:hyperlinks:extkeys:sync,wezterm:RGB:usstyle:hyperlinks:extkeys:sync,xterm-ghostty:RGB:usstyle:hyperlinks:extkeys:sync"
+set-environment -g COLORTERM truecolor
+# keep these fresh in panes after re-attaching from another terminal
+set -ga update-environment " COLORTERM WT_SESSION WT_PROFILE_ID"
+
+# Modified keys (Shift+Enter, Ctrl+Enter, ...) reach apps that ask for them,
+# in CSI-u form, as Claude Code and opencode expect
+set -s extended-keys on
+set -s extended-keys-format csi-u
+
+# Let apps talk to the outer terminal: notifications (OSC 9/777), progress
+# (OSC 9;4), images; and let them set the pane title, shown as the window title
+set -g allow-passthrough on
+set -g set-titles on
+set -g set-titles-string "#{?#{==:#{pane_title},#h},#S: #W,#{pane_title}}"
+
+# Bells from background windows (an agent finished or needs input) are flagged
+# in the status bar and forwarded to the terminal (taskbar flash)
+set -g monitor-bell on
+set -g bell-action any
+set -g visual-bell off
 
 # Set the base index to 1 windows/panes
 set -g base-index 1
@@ -56,7 +82,7 @@ set -g prefix2 C-s
 bind C-j send-prefix
 
 {{ end -}}
-# Enable OSC 52 clipboard forwarding (e.g. remote Neovim yanks)
+# Enable OSC 52 clipboard forwarding (e.g. remote Neovim yanks, Claude Code /copy)
 set -as terminal-features ",*:clipboard"
 
 # Hide status bar on demand
@@ -112,8 +138,8 @@ set -g window-status-style "none"
 set -g window-status-current-style "none"
 set -g window-status-last-style "none"
 set -g window-status-separator ""
-# inactive: boxed digit (blue) + muted name
-set -g window-status-format "#[fg=#829dd4,bg=default,nobold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #[fg=#5f6a8c]#W "
+# inactive: boxed digit (blue) + muted name; red name + bell icon after a bell
+set -g window-status-format "#[fg=#829dd4,bg=default,nobold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #{?window_bell_flag,#[fg=#ff5c7a]#W 󰂞,#[fg=#5f6a8c]#W} "
 # active: surface-filled block, green digit + bright bold name
 set -g window-status-current-format "#[fg=#82fb9c,bg=#121626,bold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #[fg=#ddf7ff]#W #[fg=#121626,bg=default,nobold]"
 set -g window-status-activity-style "none"
