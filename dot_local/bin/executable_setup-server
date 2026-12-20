@@ -359,9 +359,10 @@ install_apt_packages
 install_gh
 [ "$DO_DOCKER" -eq 0 ] || install_docker
 configure_unattended_upgrades
-set_login_shell
 prepare_homebrew
 run_install_dotfiles
+# zsh without the dotfiles would greet the user with zsh-newuser-install
+[ "$DOTFILES_SKIPPED" -eq 1 ] || set_login_shell
 [ "$DO_RUST" -eq 0 ] || install_rust
 [ "$DO_CLAUDE" -eq 0 ] || install_claude
 [ "$DO_OPENCODE" -eq 0 ] || install_opencode
