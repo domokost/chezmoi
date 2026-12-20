@@ -303,6 +303,7 @@ ensure_github_access() {
 run_install_dotfiles() {
   if ! ensure_github_access; then
     warn "$TARGET_USER cannot read $REPO_URL (private): skipping the dotfiles."
+    warn "As $TARGET_USER run 'gh auth login' (or pass a token: sudo GH_TOKEN=<token> $0), then run this again."
     DOTFILES_SKIPPED=1
     return
   fi
@@ -315,7 +316,8 @@ run_install_dotfiles() {
     local current
     current="$(as_user git -C "$src" branch --show-current)"
     if [ "$BRANCH_SET" -eq 1 ] && [ "$current" != "$BRANCH" ]; then
-      if [ -z "$(as_user git -C "$src" status --porcelain)" ]; then
+      # untracked files survive a switch; only uncommitted edits block it
+      if [ -z "$(as_user git -C "$src" status --porcelain --untracked-files=no)" ]; then
         log "Switching $src from ${current:-detached HEAD} to $BRANCH"
         as_user git -C "$src" fetch -q origin "$BRANCH"
         as_user git -C "$src" switch -q "$BRANCH"
@@ -330,6 +332,13 @@ run_install_dotfiles() {
   script="$(mktemp)"
   # INSTALL_DOTFILES=path: use a local copy, for testing changes before pushing
   cp "${INSTALL_DOTFILES:-$src/dot_local/bin/executable_install-dotfiles}" "$script"
+  if ! grep -q -- '--no-system' "$script"; then
+    warn "the install-dotfiles in $src ($(as_user git -C "$src" branch --show-current)) is too old for setup-server: skipping the dotfiles."
+    warn "Commit or stash the local changes in $src, then re-run with --branch, or merge the branch into main."
+    rm -f "$script"
+    DOTFILES_SKIPPED=1
+    return
+  fi
   chmod 0755 "$script"
   # shellcheck disable=SC2086
   as_user bash "$script" --no-system --force $NVIM_FLAG
@@ -383,7 +392,6 @@ run_install_dotfiles
 log "Done on $(hostname) for $TARGET_USER."
 [ ! -f /var/run/reboot-required ] || warn "a reboot is required to finish upgrades (sudo reboot)"
 if [ "$DOTFILES_SKIPPED" -eq 1 ]; then
-  warn "dotfiles were NOT applied: the repo is private. As $TARGET_USER run 'gh auth login'"
-  warn "(or pass a token: sudo GH_TOKEN=<token> $0), then run this again."
+  warn "dotfiles were NOT applied (see the warnings above), so the login shell was not changed either."
   exit 3
 fi
