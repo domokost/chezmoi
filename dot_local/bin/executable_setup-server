@@ -14,7 +14,8 @@
 # Unattended and idempotent: safe to re-run (e.g. from cron) at any time.
 #
 #   --user NAME      user to set up (default: $SUDO_USER)
-#   --branch REF     dotfiles branch to clone on first run (default: main)
+#   --branch REF     dotfiles branch to use (default: main for a new clone; an
+#                    existing checkout is switched to REF if it has no local changes)
 #   --auto-reboot    let unattended-upgrades reboot at 04:00 when a reboot is
 #                    required (default: off; /var/run/reboot-required is left
 #                    for you)
@@ -38,6 +39,7 @@ set -euo pipefail
 
 GITHUB_USER="domokost"
 BRANCH="main"
+BRANCH_SET=0
 TARGET_USER="${SUDO_USER:-}"
 AUTO_REBOOT=0
 DO_DOCKER=1
@@ -66,7 +68,7 @@ APT_PACKAGES=(
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) TARGET_USER="${2:?--user needs a value}"; shift ;;
-    --branch) BRANCH="${2:?--branch needs a value}"; shift ;;
+    --branch) BRANCH="${2:?--branch needs a value}"; BRANCH_SET=1; shift ;;
     --auto-reboot) AUTO_REBOOT=1 ;;
     --no-docker) DO_DOCKER=0 ;;
     --no-rust) DO_RUST=0 ;;
@@ -310,6 +312,17 @@ run_install_dotfiles() {
     log "Cloning dotfiles (branch $BRANCH) into $src"
     as_user git clone -q --branch "$BRANCH" "$REPO_URL" "$src"
   else
+    local current
+    current="$(as_user git -C "$src" branch --show-current)"
+    if [ "$BRANCH_SET" -eq 1 ] && [ "$current" != "$BRANCH" ]; then
+      if [ -z "$(as_user git -C "$src" status --porcelain)" ]; then
+        log "Switching $src from ${current:-detached HEAD} to $BRANCH"
+        as_user git -C "$src" fetch -q origin "$BRANCH"
+        as_user git -C "$src" switch -q "$BRANCH"
+      else
+        warn "$src has local changes: staying on ${current:-detached HEAD} instead of switching to $BRANCH"
+      fi
+    fi
     log "Pulling dotfiles in $src"
     as_user git -C "$src" pull --ff-only -q || warn "could not fast-forward $src; applying the current checkout"
   fi
