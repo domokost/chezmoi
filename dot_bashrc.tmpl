@@ -168,7 +168,11 @@ then
 	eval "$(starship init bash)"
 fi
 
-command -v fzf &> /dev/null && eval "$(fzf --bash)"
+# fzf >= 0.48 has --bash (older distro builds, e.g. Ubuntu 24.04 apt, do not)
+command -v fzf &> /dev/null && _fzf_init="$(fzf --bash 2>/dev/null)" && eval "$_fzf_init"; unset _fzf_init
+
+# Rust toolchain (rustup installed with --no-modify-path)
+[ -r "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 {{ if $omarchy }}
 # Omarchy keeps bash as the login shell (its tooling and session env expect it);
 # interactive terminals hand off to zsh. Opt out: touch ~/.config/no-zsh or NO_ZSH=1.

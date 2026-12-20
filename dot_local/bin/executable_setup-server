@@ -1,0 +1,397 @@
+#!/usr/bin/env bash
+# Set up a Debian/Ubuntu server: developer tools, unattended upgrades and the
+# chezmoi dotfiles for one user. Run as root, via sudo, from that user:
+#
+#   sudo ~/.local/bin/setup-server [options]        # once the dotfiles are applied
+#   sudo GH_TOKEN=<token> bash setup-server [options]
+#
+# The dotfiles repo is private: the user needs GitHub access, either an existing
+# `gh auth login` or a token in GH_TOKEN (used once for `gh auth login`). Without
+# it everything else is still done and the script exits 3.
+# First time on a new server, copy the script over:
+#   scp dot_local/bin/executable_setup-server HOST:setup-server && ssh -t HOST sudo bash setup-server
+#
+# Unattended and idempotent: safe to re-run (e.g. from cron) at any time.
+#
+#   --user NAME      user to set up (default: $SUDO_USER)
+#   --branch REF     dotfiles branch to use (default: main for a new clone; an
+#                    existing checkout is switched to REF if it has no local changes)
+#   --auto-reboot    let unattended-upgrades reboot at 04:00 when a reboot is
+#                    required (default: off; /var/run/reboot-required is left
+#                    for you)
+#   --no-docker      skip Docker Engine + compose plugin
+#   --no-rust        skip rustup (stable toolchain)
+#   --no-claude      skip Claude Code
+#   --no-opencode    skip opencode
+#   --no-nvim        skip the headless LazyVim plugin sync
+#
+# What it does:
+#   root:  build/debug/network tools (as on `code`); GitHub CLI and
+#          Docker from their official apt repos; unattended-upgrades for
+#          security + -updates (run once now), kernel/dependency cleanup; zsh as the
+#          user's login shell; a user-owned /home/linuxbrew for Homebrew.
+#   user:  install-dotfiles --no-system --force (Homebrew CLI tools, chezmoi
+#          apply with a backup of anything it overwrites, zinit, LazyVim),
+#          rustup, Claude Code, opencode.
+# Firewall, SSH and services such as tailscale/cloudflared are not touched.
+
+set -euo pipefail
+
+GITHUB_USER="domokost"
+BRANCH="main"
+BRANCH_SET=0
+TARGET_USER="${SUDO_USER:-}"
+AUTO_REBOOT=0
+DO_DOCKER=1
+DO_RUST=1
+DO_CLAUDE=1
+DO_OPENCODE=1
+NVIM_FLAG=""
+
+# Mirrors the developer toolset on `code`.
+APT_PACKAGES=(
+  # base / Homebrew prerequisites
+  build-essential procps curl wget file git zsh ca-certificates gnupg lsb-release
+  locales sudo unzip xz-utils zip rsync less man-db bash-completion command-not-found
+  # build toolchain
+  cmake ninja-build pkg-config
+  # debugging / tracing
+  gdb valgrind strace ltrace lsof sysstat psmisc
+  # networking
+  iproute2 iputils-ping bind9-dnsutils netcat-openbsd nmap mtr-tiny tcpdump
+  # misc
+  jq tree ncdu
+  # unattended upgrades
+  unattended-upgrades apt-listchanges
+)
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --user) TARGET_USER="${2:?--user needs a value}"; shift ;;
+    --branch) BRANCH="${2:?--branch needs a value}"; BRANCH_SET=1; shift ;;
+    --auto-reboot) AUTO_REBOOT=1 ;;
+    --no-docker) DO_DOCKER=0 ;;
+    --no-rust) DO_RUST=0 ;;
+    --no-claude) DO_CLAUDE=0 ;;
+    --no-opencode) DO_OPENCODE=0 ;;
+    --no-nvim) NVIM_FLAG="--no-nvim" ;;
+    -h|--help) sed -n '2,/^$/p' "$0" | sed -e 's/^# \{0,1\}//' -e '/^#!/d'; exit 0 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "run as root: sudo $0 $*"
+command -v apt-get >/dev/null || die "only Debian/Ubuntu (apt) is supported"
+[ -n "$TARGET_USER" ] && [ "$TARGET_USER" != root ] || die "no target user: run via sudo from your account, or pass --user NAME"
+id "$TARGET_USER" >/dev/null 2>&1 || die "user not found: $TARGET_USER"
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+TARGET_GROUP="$(id -gn "$TARGET_USER")"
+
+# shellcheck disable=SC1091
+. /etc/os-release
+DISTRO_ID="$ID"            # ubuntu | debian
+CODENAME="${VERSION_CODENAME:-}"
+[ -n "$CODENAME" ] || die "cannot determine the distro codename from /etc/os-release"
+
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a NEEDRESTART_SUSPEND=1
+APT_OPTS=(-y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+
+# Run a command as the target user with a clean login-like environment.
+as_user() {
+  (cd "$TARGET_HOME" && sudo -u "$TARGET_USER" -H env -i \
+    HOME="$TARGET_HOME" USER="$TARGET_USER" LOGNAME="$TARGET_USER" SHELL="$(command -v zsh || echo /bin/bash)" \
+    TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 \
+    PATH="$TARGET_HOME/.local/bin:$TARGET_HOME/.cargo/bin:/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    "$@")
+}
+
+# ---------------------------------------------------------------- root steps
+
+install_apt_packages() {
+  log "Installing developer tools"
+  apt-get update -q
+  local available=() pkg
+  for pkg in "${APT_PACKAGES[@]}"; do
+    if apt-cache show "$pkg" >/dev/null 2>&1; then available+=("$pkg"); else warn "no apt package $pkg on $DISTRO_ID $CODENAME; skipped"; fi
+  done
+  apt-get "${APT_OPTS[@]}" install "${available[@]}"
+  grep -qix 'c.utf-\?8' <<<"$(locale -a 2>/dev/null)" || locale-gen C.UTF-8 || true
+}
+
+# add_apt_repo NAME KEY_URL REPO_URL SUITE COMPONENTS
+add_apt_repo() {
+  local name=$1 key_url=$2 url=$3 suite=$4 components=$5
+  # apt needs the right extension: .gpg = binary keyring, .asc = ASCII-armored
+  local ext=asc
+  [ "${key_url##*.}" != gpg ] || ext=gpg
+  local keyring="/etc/apt/keyrings/$name.$ext"
+  install -d -m 0755 /etc/apt/keyrings
+  curl -fsSL "$key_url" -o "$keyring.tmp" && mv "$keyring.tmp" "$keyring"
+  chmod a+r "$keyring"
+  cat > "/etc/apt/sources.list.d/$name.sources" <<EOF
+Types: deb
+URIs: $url
+Suites: $suite
+Components: $components
+Architectures: $(dpkg --print-architecture)
+Signed-By: $keyring
+EOF
+}
+
+has_apt_source() { grep -rqs "$1" /etc/apt/sources.list /etc/apt/sources.list.d/; }
+
+# A repo whose key or suite is broken makes every later `apt-get update` fail:
+# take it out again rather than leave the machine in that state.
+drop_apt_repo() {
+  rm -f "/etc/apt/sources.list.d/$1.sources" /etc/apt/keyrings/"$1".asc /etc/apt/keyrings/"$1".gpg
+  apt-get update -q || true
+}
+
+install_gh() {
+  if command -v gh >/dev/null; then return; fi
+  log "Installing GitHub CLI"
+  local added=0
+  if ! has_apt_source cli.github.com/packages; then
+    add_apt_repo github-cli https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+      https://cli.github.com/packages stable main
+    added=1
+  fi
+  if ! { apt-get update -q && apt-get "${APT_OPTS[@]}" install gh; }; then
+    warn "could not install gh from cli.github.com"
+    [ "$added" -eq 0 ] || drop_apt_repo github-cli
+  fi
+}
+
+install_docker() {
+  if command -v docker >/dev/null; then
+    log "Docker already installed ($(docker --version 2>/dev/null))"
+  else
+    log "Installing Docker Engine"
+    has_apt_source "download.docker.com/linux/$DISTRO_ID" ||
+      add_apt_repo docker "https://download.docker.com/linux/$DISTRO_ID/gpg" \
+        "https://download.docker.com/linux/$DISTRO_ID" "$CODENAME" stable
+    if apt-get update -q && grep -q 'Candidate: [0-9]' <<<"$(apt-cache policy docker-ce 2>/dev/null)"; then
+      apt-get "${APT_OPTS[@]}" install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    else
+      # Docker's repo may lag a new release: fall back to the distro packages
+      warn "no docker-ce for $CODENAME yet; installing the $DISTRO_ID docker.io packages"
+      drop_apt_repo docker
+      apt-get "${APT_OPTS[@]}" install docker.io
+      apt-get "${APT_OPTS[@]}" install docker-compose-v2 || apt-get "${APT_OPTS[@]}" install docker-compose-plugin || warn "no compose plugin package found"
+    fi
+    systemctl enable --now docker || warn "could not start docker"
+  fi
+  if ! grep -qw docker <<<"$(id -nG "$TARGET_USER")"; then
+    getent group docker >/dev/null || groupadd docker
+    usermod -aG docker "$TARGET_USER"
+    log "Added $TARGET_USER to the docker group (takes effect at the next login)"
+  fi
+}
+
+configure_unattended_upgrades() {
+  log "Configuring unattended upgrades"
+  cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+// Managed by setup-server
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Download-Upgradeable-Packages "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+EOF
+
+  local origins
+  # ${distro_id}/${distro_codename} are expanded by unattended-upgrades, not bash
+  # shellcheck disable=SC2016
+  if [ "$DISTRO_ID" = ubuntu ]; then
+    origins='Unattended-Upgrade::Allowed-Origins {
+        "${distro_id}:${distro_codename}";
+        "${distro_id}:${distro_codename}-security";
+        "${distro_id}:${distro_codename}-updates";
+        "${distro_id}ESMApps:${distro_codename}-apps-security";
+        "${distro_id}ESM:${distro_codename}-infra-security";
+};'
+  else
+    # shellcheck disable=SC2016
+    origins='Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename},label=Debian";
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+        "origin=Debian,codename=${distro_codename}-updates";
+};'
+  fi
+
+  local reboot=false
+  [ "$AUTO_REBOOT" -eq 0 ] || reboot=true
+  cat > /etc/apt/apt.conf.d/52unattended-upgrades-local <<EOF
+// Managed by setup-server (overrides 50unattended-upgrades)
+$origins
+// Third-party repos (Docker, GitHub CLI, ...) are not upgraded automatically:
+// a Docker upgrade restarts the daemon and its containers.
+
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "$reboot";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+Unattended-Upgrade::SyslogEnable "true";
+Dpkg::Options {
+        "--force-confdef";
+        "--force-confold";
+};
+EOF
+  systemctl enable --now unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 ||
+    warn "could not enable the unattended-upgrades service/timers"
+  # First run now, with the same policy as the nightly job (no third-party
+  # repos, so Docker and its containers are not restarted)
+  log "Applying pending security/stable updates"
+  unattended-upgrade || warn "unattended-upgrade failed; see /var/log/unattended-upgrades/"
+}
+
+set_login_shell() {
+  local zsh_path current
+  zsh_path="$(command -v zsh)" || return 0
+  current="$(getent passwd "$TARGET_USER" | cut -d: -f7)"
+  [ "$current" != "$zsh_path" ] || return 0
+  grep -qx "$zsh_path" /etc/shells || echo "$zsh_path" >> /etc/shells
+  log "Setting $TARGET_USER's login shell to $zsh_path"
+  chsh -s "$zsh_path" "$TARGET_USER"
+}
+
+# Homebrew's installer needs sudo to create /home/linuxbrew; do that part here
+# with Homebrew's documented git-clone install, owned by the target user.
+prepare_homebrew() {
+  local prefix=/home/linuxbrew/.linuxbrew
+  if [ -x "$prefix/bin/brew" ]; then
+    local owner
+    owner="$(stat -c %U "$prefix/Homebrew" 2>/dev/null || stat -c %U "$prefix")"
+    [ "$owner" = "$TARGET_USER" ] || warn "Homebrew at $prefix is owned by $owner, not $TARGET_USER; brew steps may fail"
+    return
+  fi
+  log "Installing Homebrew into $prefix"
+  install -d -o "$TARGET_USER" -g "$TARGET_GROUP" /home/linuxbrew "$prefix" "$prefix/bin"
+  as_user git clone -q https://github.com/Homebrew/brew "$prefix/Homebrew"
+  as_user ln -sfn ../Homebrew/bin/brew "$prefix/bin/brew"
+  as_user "$prefix/bin/brew" update --force --quiet
+}
+
+# ---------------------------------------------------------------- user steps
+
+REPO_URL="https://github.com/$GITHUB_USER/chezmoi.git"
+DOTFILES_SKIPPED=0
+
+can_read_repo() { as_user git ls-remote -q "$REPO_URL" HEAD >/dev/null 2>&1; }
+
+# The dotfiles repo is private: the user needs GitHub credentials. Use an
+# existing `gh` login, or GH_TOKEN passed in (sudo GH_TOKEN=... setup-server),
+# and make git use gh as its credential helper.
+ensure_github_access() {
+  can_read_repo && return 0
+  command -v gh >/dev/null || return 1
+  if [ -n "${GH_TOKEN:-}" ] && ! as_user gh auth status >/dev/null 2>&1; then
+    log "Logging $TARGET_USER in to GitHub CLI with GH_TOKEN"
+    as_user gh auth login --hostname github.com --git-protocol https --with-token <<<"$GH_TOKEN" || warn "gh auth login failed"
+  fi
+  as_user gh auth status >/dev/null 2>&1 || return 1
+  as_user gh auth setup-git --hostname github.com
+  can_read_repo
+}
+
+run_install_dotfiles() {
+  if ! ensure_github_access; then
+    warn "$TARGET_USER cannot read $REPO_URL (private): skipping the dotfiles."
+    warn "As $TARGET_USER run 'gh auth login' (or pass a token: sudo GH_TOKEN=<token> $0), then run this again."
+    DOTFILES_SKIPPED=1
+    return
+  fi
+  local src script
+  src="$(as_user chezmoi source-path 2>/dev/null || echo "$TARGET_HOME/.local/share/chezmoi")"
+  if [ ! -d "$src/.git" ]; then
+    log "Cloning dotfiles (branch $BRANCH) into $src"
+    as_user git clone -q --branch "$BRANCH" "$REPO_URL" "$src"
+  else
+    local current
+    current="$(as_user git -C "$src" branch --show-current)"
+    if [ "$BRANCH_SET" -eq 1 ] && [ "$current" != "$BRANCH" ]; then
+      # untracked files survive a switch; only uncommitted edits block it
+      if [ -z "$(as_user git -C "$src" status --porcelain --untracked-files=no)" ]; then
+        log "Switching $src from ${current:-detached HEAD} to $BRANCH"
+        as_user git -C "$src" fetch -q origin "$BRANCH"
+        as_user git -C "$src" switch -q "$BRANCH"
+      else
+        warn "$src has local changes: staying on ${current:-detached HEAD} instead of switching to $BRANCH"
+      fi
+    fi
+    log "Pulling dotfiles in $src"
+    as_user git -C "$src" pull --ff-only -q || warn "could not fast-forward $src; applying the current checkout"
+  fi
+  log "Applying dotfiles for $TARGET_USER"
+  script="$(mktemp)"
+  # INSTALL_DOTFILES=path: use a local copy, for testing changes before pushing
+  cp "${INSTALL_DOTFILES:-$src/dot_local/bin/executable_install-dotfiles}" "$script"
+  if ! grep -q -- '--no-system' "$script"; then
+    warn "the install-dotfiles in $src ($(as_user git -C "$src" branch --show-current)) is too old for setup-server: skipping the dotfiles."
+    warn "Commit or stash the local changes in $src, then re-run with --branch, or merge the branch into main."
+    rm -f "$script"
+    DOTFILES_SKIPPED=1
+    return
+  fi
+  chmod 0755 "$script"
+  # shellcheck disable=SC2086
+  as_user bash "$script" --no-system --force $NVIM_FLAG
+  rm -f "$script"
+}
+
+install_rust() {
+  if [ -x "$TARGET_HOME/.cargo/bin/rustup" ]; then
+    log "Updating Rust toolchain"
+    as_user "$TARGET_HOME/.cargo/bin/rustup" update --no-self-update stable >/dev/null || warn "rustup update failed"
+    return
+  fi
+  log "Installing Rust (rustup, stable)"
+  as_user bash -c 'curl --proto =https --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile default'
+}
+
+install_claude() {
+  if [ -x "$TARGET_HOME/.local/bin/claude" ]; then
+    log "Claude Code already installed (updates itself)"
+    return
+  fi
+  log "Installing Claude Code"
+  as_user bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
+}
+
+install_opencode() {
+  if [ -x "$TARGET_HOME/.opencode/bin/opencode" ]; then
+    log "Updating opencode"
+    as_user "$TARGET_HOME/.opencode/bin/opencode" upgrade >/dev/null 2>&1 || warn "opencode upgrade failed"
+    return
+  fi
+  log "Installing opencode"
+  # --no-modify-path: ~/.zshenv already puts ~/.opencode/bin on PATH
+  as_user bash -c 'curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path'
+}
+
+# ---------------------------------------------------------------- main
+
+install_apt_packages
+install_gh
+[ "$DO_DOCKER" -eq 0 ] || install_docker
+configure_unattended_upgrades
+prepare_homebrew
+run_install_dotfiles
+# zsh without the dotfiles would greet the user with zsh-newuser-install
+[ "$DOTFILES_SKIPPED" -eq 1 ] || set_login_shell
+[ "$DO_RUST" -eq 0 ] || install_rust
+[ "$DO_CLAUDE" -eq 0 ] || install_claude
+[ "$DO_OPENCODE" -eq 0 ] || install_opencode
+
+log "Done on $(hostname) for $TARGET_USER."
+[ ! -f /var/run/reboot-required ] || warn "a reboot is required to finish upgrades (sudo reboot)"
+if [ "$DOTFILES_SKIPPED" -eq 1 ]; then
+  warn "dotfiles were NOT applied (see the warnings above), so the login shell was not changed either."
+  exit 3
+fi
