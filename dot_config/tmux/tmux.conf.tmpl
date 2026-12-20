@@ -107,16 +107,6 @@ bind -T off F12 {
   refresh-client -S
 }
 
-{{ if $omarchy -}}
-# Omarchy owns the look: tmux-powerkit, themed by Omarchy via powerkit-theme.conf
-set -g status-position top
-set -g status-justify centre
-set -g status-left-length 100
-set -g status-right-length 100
-set -g @powerkit_plugins "hostname"
-set -g @powerkit_theme "catppuccin"
-set -g @powerkit_theme_variant "dark"
-{{ else -}}
 # Hackerman (omarchy) palette, darker background
 #   bg transparent (terminal #05060b)  surface #121626 / #1f253a  muted #5f6a8c  text #ddf7ff
 #   accent #82fb9c  alt #50f7d4  blue #829dd4
@@ -153,21 +143,12 @@ set -g mode-style "bg=#1f253a,fg=#ddf7ff"
 set -g display-panes-colour "#5f6a8c"
 set -g display-panes-active-colour "#82fb9c"
 set -g clock-mode-colour "#82fb9c"
-{{ end -}}
 
 # plugins (cloned by chezmoi, see .chezmoiexternal.toml)
 set -g @plugin 'tmux-plugins/tpm'
 set -g @plugin 'tmux-plugins/tmux-sensible'
 set -g @plugin 'christoomey/vim-tmux-navigator'
 set -g @plugin 'tmux-plugins/tmux-yank'
-{{- if $omarchy }}
-set -g @plugin 'fabioluciano/tmux-powerkit'
-{{- end }}
 
-{{ if $omarchy -}}
-# Omarchy theme (overrides the powerkit defaults above)
-if-shell "[ -f ~/.config/tmux/powerkit-theme.conf ]" "source-file ~/.config/tmux/powerkit-theme.conf"
-
-{{ end -}}
 # Run all plugins' scripts
 run '~/.config/tmux/plugins/tpm/tpm'

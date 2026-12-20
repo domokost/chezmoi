@@ -26,7 +26,7 @@ A [chezmoi](https://www.chezmoi.io/) source directory for personal dotfiles (Deb
 
 ## Omarchy / Arch
 
-- `.chezmoiignore` and `dot_bashrc.tmpl` branch on `.chezmoi.osRelease.id`. On `omarchy` the repo does NOT manage `.config/nvim`, `tmux.conf`, `starship.toml` or tmux plugins (Omarchy's own theme stays), and `~/.bashrc` keeps the Omarchy bootstrap block.
+- `.chezmoiignore` and `dot_bashrc.tmpl` branch on `.chezmoi.osRelease.id`. On `omarchy` the repo does NOT manage `.config/nvim`, `starship.toml` or tmux plugins; `tmux.conf` is managed there too, with the same hand-written theme (plus a `C-s` second prefix) (Omarchy's nvim theme stays), and `~/.bashrc` keeps the Omarchy bootstrap block.
 - Bash stays the login shell on Omarchy; `~/.bashrc` ends with a guarded `exec zsh` (opt out: `touch ~/.config/no-zsh` or `NO_ZSH=1`). `dot_config/zsh/omarchy.zsh` (Omarchy only) ports the env vars, `mise activate zsh` and aliases that zsh does not inherit from `$OMARCHY_PATH/default/bash/*`.
 - `.zshrc` skips the tmux auto-attach when `/usr/share/omarchy` exists.
 - `install-dotfiles` uses pacman instead of apt+Homebrew when `apt-get` is absent and `pacman` is present, and does not chsh on Omarchy.
