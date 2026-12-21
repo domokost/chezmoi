@@ -1,5 +1,7 @@
 {{- $omarchy := false }}
-{{- if hasKey .chezmoi "osRelease" }}{{ if eq .chezmoi.osRelease.id "omarchy" }}{{ $omarchy = true }}{{ end }}{{ end -}}
+{{- if hasKey .chezmoi "osRelease" }}{{ if eq .chezmoi.osRelease.id "omarchy" }}{{ $omarchy = true }}{{ end }}{{ end }}
+{{- $wsl := false }}
+{{- if hasKey .chezmoi "kernel" }}{{ $wsl = contains "microsoft" (lower (index .chezmoi.kernel "osrelease")) }}{{ end -}}
 # General settings
 set -g history-limit 50000
 set -sg escape-time 10
@@ -88,40 +90,57 @@ set -as terminal-features ",*:clipboard"
 # Hide status bar on demand
 bind C-s if -F '#{s/off//:status}' 'set status off' 'set status on'
 
-# Toggle all key bindings with F12 so a nested (remote) tmux receives the keys.
-# The status bar is dimmed while bindings are off.
-bind -T root F12 {
-  set prefix None
-  set key-table off
-{{- if not $omarchy }}
-  set status-style "bg=default,fg=#2d3450"
-{{- end }}
-  if -F '#{pane_in_mode}' 'send-keys -X cancel'
-  refresh-client -S
+# Nested tmux (ssh to a host that runs its own tmux). One of the two is active:
+#   @keys_remote  this tmux ignores all keys but F12, status bar dimmed (@remote)
+#   @keys_local   this tmux handles keys again
+# F12 switches. It happens by itself too: ~/.zshrc on the remote sets the pane
+# title to "tmux-nested" before attaching (@nested_start), and the ssh wrapper in
+# the local ~/.zshrc runs @nested_end. While a pane of the session is nested the
+# bar sits at the bottom, as the remote one is at the top.
+set -g @keys_remote 'set prefix None ; set prefix2 None ; set key-table off ; set @remote 1 ; refresh-client -S'
+set -g @keys_local 'set -u prefix ; set -u prefix2 ; set -u key-table ; set -u @remote ; refresh-client -S'
+set -g @nested_start {
+  set -p @nested 1
+  set status-position bottom
+  if -F '#{&&:#{pane_active},#{window_active}}' { run -C '#{@keys_remote}' }
 }
+set -g @nested_end {
+  if -F '#{@nested}' {
+    set -pu @nested
+    if -F '#{&&:#{pane_active},#{window_active}}' { run -C '#{@keys_local}' }
+    if -F '#{W:#{P:#{@nested}}}' {} { set -u status-position }
+  }
+}
+set-hook -g pane-title-changed "if -F '#{==:#{pane_title},tmux-nested}' { run -C '#{@nested_start}' }"
 
-bind -T off F12 {
-  set -u prefix
-  set -u key-table
-  set -u status-style
-  refresh-client -S
+bind -T root F12 {
+  if -F '#{pane_in_mode}' 'send-keys -X cancel'
+  run -C '#{@keys_remote}'
 }
+bind -T off F12 run -C '#{@keys_local}'
+# prefix F12: send F12 to the inner tmux (when that one has a nested tmux itself)
+bind F12 send-keys F12
 
 # Hackerman (omarchy) palette, darker background
 #   bg transparent (terminal #05060b)  surface #121626 / #1f253a  muted #5f6a8c  text #ddf7ff
 #   accent #82fb9c  alt #50f7d4  blue #829dd4
 set -g status-position top
 set -g status-justify left
-set -g status-style "bg=default,fg=#c4d2ed"
+# (@remote: keys go to a nested tmux, see F12: flat grey bar, no accents)
+set -g status-style "#{?@remote,bg=#121626#,fg=#3b4463,bg=default#,fg=#c4d2ed}"
 set -g status-left-length 100
 set -g status-right-length 150
 set -g status-interval 5
 
 # Tokyo-night-tmux style layout, Hackerman colours.
 # left: session block (green, blue while prefix is active), then a thin divider
-set -g status-left "#[fg=#05060b,bg=#{?client_prefix,#50f7d4,#82fb9c},bold]  #S #[fg=#{?client_prefix,#50f7d4,#82fb9c},bg=default,nobold] "
+set -g @left_on "#[fg=#05060b,bg=#{?client_prefix,#50f7d4,#82fb9c},bold]  #S #[fg=#{?client_prefix,#50f7d4,#82fb9c},bg=default,nobold] "
+set -g @left_off "#[fg=#5f6a8c,bg=#121626,nobold] 󰌾 #h:#S #[fg=#3b4463]F12 "
+set -g status-left "#{?@remote,#{E:@left_off},#{E:@left_on}}"
 # right: pane path (cyan), host (blue), clock (muted)
-set -g status-right "#[fg=#7cf8f7,bg=default]󰉋 #{b:pane_current_path} #[fg=#1f253a]│ #[fg=#829dd4] #h #[fg=#1f253a]│ #[fg=#5f6a8c]󰥔 %H:%M "
+set -g @right_on "#[fg=#7cf8f7,bg=default]󰉋 #{b:pane_current_path} #[fg=#1f253a]│ #[fg=#829dd4] #h #[fg=#1f253a]│ #[fg=#5f6a8c]󰥔 %H:%M "
+set -g @right_off "#[fg=#3b4463,bg=#121626]%H:%M "
+set -g status-right "#{?@remote,#{T:@right_off},#{T:@right_on}}"
 
 # no underline anywhere: the active window is shown with colour only
 set -g window-status-style "none"
@@ -129,9 +148,13 @@ set -g window-status-current-style "none"
 set -g window-status-last-style "none"
 set -g window-status-separator ""
 # inactive: boxed digit (blue) + muted name; red name + bell icon after a bell
-set -g window-status-format "#[fg=#829dd4,bg=default,nobold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #{?window_bell_flag,#[fg=#ff5c7a]#W 󰂞,#[fg=#5f6a8c]#W} "
+set -g @win_on "#[fg=#829dd4,bg=default,nobold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #{?window_bell_flag,#[fg=#ff5c7a]#W 󰂞,#[fg=#5f6a8c]#W} "
+set -g @win_off "#[fg=#3b4463,bg=#121626,nobold] #I #{?window_bell_flag,#[fg=#ff5c7a]#W,#W} "
+set -g window-status-format "#{?@remote,#{E:@win_off},#{E:@win_on}}"
 # active: surface-filled block, green digit + bright bold name
-set -g window-status-current-format "#[fg=#82fb9c,bg=#121626,bold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #[fg=#ddf7ff]#W #[fg=#121626,bg=default,nobold]"
+set -g @cur_on "#[fg=#82fb9c,bg=#121626,bold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #[fg=#ddf7ff]#W #[fg=#121626,bg=default,nobold]"
+set -g @cur_off "#[fg=#5f6a8c,bg=#121626,nobold] #I #W "
+set -g window-status-current-format "#{?@remote,#{E:@cur_off},#{E:@cur_on}}"
 set -g window-status-activity-style "none"
 set -g window-status-bell-style "none"
 
@@ -149,6 +172,17 @@ set -g @plugin 'tmux-plugins/tpm'
 set -g @plugin 'tmux-plugins/tmux-sensible'
 set -g @plugin 'christoomey/vim-tmux-navigator'
 set -g @plugin 'tmux-plugins/tmux-yank'
+
+{{- if not (or $omarchy $wsl) }}
+
+# Servers: sessions survive reboots. Windows, panes, directories and the visible
+# text are saved every 5 minutes and restored when the tmux server starts.
+set -g @plugin 'tmux-plugins/tmux-resurrect'
+set -g @plugin 'tmux-plugins/tmux-continuum'
+set -g @resurrect-capture-pane-contents 'on'
+set -g @continuum-save-interval '5'
+set -g @continuum-restore 'on'
+{{- end }}
 
 # Run all plugins' scripts
 run '~/.config/tmux/plugins/tpm/tpm'

@@ -100,9 +100,26 @@ bindkey '^n' history-search-forward
 command -v fzf >/dev/null && eval "$(fzf --zsh)"
 command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
 
-# Attach to the main tmux session in interactive terminals only (not VS Code,
+# After ssh ends, give the keys back to this tmux (see "Nested tmux" in tmux.conf)
+ssh() {
+  command ssh "$@"
+  local rc=$?
+  [[ -n $TMUX ]] && tmux run -C '#{@nested_end}' 2>/dev/null
+  return $rc
+}
+
+# Attach to a running tmux session (or start main) in interactive terminals only (not VS Code,
 # not scripted/non-tty shells, not Omarchy, which has its own tmux binding). If tmux fails, the shell stays usable.
-if [[ ! -d ${OMARCHY_PATH:-/usr/share/omarchy} ]] && command -v tmux >/dev/null && [[ -t 0 && -t 1 && -z $TMUX && $TERM != (screen|tmux)* && $TERM_PROGRAM != vscode \
+if [[ ! -d ${OMARCHY_PATH:-/usr/share/omarchy} ]] && command -v tmux >/dev/null && [[ -t 0 && -t 1 && -z $TMUX && ( -n $SSH_TTY || $TERM != (screen|tmux)* ) && $TERM_PROGRAM != vscode \
       && -z ${OPENCODE_TERMINAL}${OPENCODE}${CLAUDECODE} ]]; then
-  tmux -u new-session -A -s main && exit
+  # ssh from inside another tmux: tell it to hand over the keys. The pause keeps
+  # our own tmux from replacing the title before the outer one has read it.
+  [[ -n $SSH_TTY && $TERM == (screen|tmux)* ]] && { printf '\e]2;tmux-nested\a'; sleep 0.1 }
+  # Reuse a running session: main, else the most recently used one. Create main
+  # only if there is none.
+  if ! tmux has-session -t '=main' 2>/dev/null && tmux has-session 2>/dev/null; then
+    tmux -u attach-session && exit
+  else
+    tmux -u new-session -A -s main && exit
+  fi
 fi
