@@ -94,30 +94,41 @@ bind C-s if -F '#{s/off//:status}' 'set status off' 'set status on'
 #   @keys_remote  this tmux ignores all keys but F12, status bar dimmed (@remote)
 #   @keys_local   this tmux handles keys again
 # F12 switches. It happens by itself too: ~/.zshrc on the remote sets the pane
-# title to "tmux-nested" before attaching (@nested_start), and the ssh wrapper in
-# the local ~/.zshrc runs @nested_end. While a pane of the session is nested the
-# bar sits at the bottom, as the remote one is at the top.
+# title to "tmux-nested" before attaching (@nested_start), and the local ~/.zshrc
+# unmarks the pane once it is back at a local prompt (ssh ended).
+# The pane option @nested marks panes with a remote tmux: 1 = by title, 2 = by F12.
+# @nested_sync makes the session follow its active pane: in a local pane the keys
+# are ours and the bar is at the top; in a nested one the bar sits at the bottom,
+# as the remote one is at the top. (Going back to a nested pane: F12 for its keys.)
 set -g @keys_remote 'set prefix None ; set prefix2 None ; set key-table off ; set @remote 1 ; refresh-client -S'
 set -g @keys_local 'set -u prefix ; set -u prefix2 ; set -u key-table ; set -u @remote ; refresh-client -S'
 set -g @nested_start {
   set -p @nested 1
-  set status-position bottom
-  if -F '#{&&:#{pane_active},#{window_active}}' { run -C '#{@keys_remote}' }
+  if -F '#{&&:#{pane_active},#{window_active}}' {
+    set status-position bottom
+    run -C '#{@keys_remote}'
+  }
 }
-set -g @nested_end {
-  if -F '#{@nested}' {
-    set -pu @nested
-    if -F '#{&&:#{pane_active},#{window_active}}' { run -C '#{@keys_local}' }
-    if -F '#{W:#{P:#{@nested}}}' {} { set -u status-position }
+set -g @nested_sync {
+  if -F '#{@nested}' { set status-position bottom } {
+    set -u status-position
+    run -C '#{@keys_local}'
   }
 }
 set-hook -g pane-title-changed "if -F '#{==:#{pane_title},tmux-nested}' { run -C '#{@nested_start}' }"
+# another pane or window became active (selected, or the previous one closed)
+set-hook -g window-pane-changed "if -F '#{window_active}' { run -C '#{@nested_sync}' }"
+set-hook -g session-window-changed "run -C '#{@nested_sync}'"
 
 bind -T root F12 {
   if -F '#{pane_in_mode}' 'send-keys -X cancel'
+  if -F '#{@nested}' {} { set -p @nested 2 }
   run -C '#{@keys_remote}'
 }
-bind -T off F12 run -C '#{@keys_local}'
+bind -T off F12 {
+  if -F '#{==:#{@nested},2}' { set -pu @nested }
+  run -C '#{@keys_local}'
+}
 # prefix F12: send F12 to the inner tmux (when that one has a nested tmux itself)
 bind F12 send-keys F12
 

@@ -100,13 +100,16 @@ bindkey '^n' history-search-forward
 command -v fzf >/dev/null && eval "$(fzf --zsh)"
 command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
 
-# After ssh ends, give the keys back to this tmux (see "Nested tmux" in tmux.conf)
-ssh() {
-  command ssh "$@"
-  local rc=$?
-  [[ -n $TMUX ]] && tmux run -C '#{@nested_end}' 2>/dev/null
-  return $rc
-}
+# Back at a local prompt after ssh to a nested tmux, however it was started or
+# ended: give the keys and status bar back to this tmux (see "Nested tmux" in tmux.conf)
+if [[ -n $TMUX && -n $TMUX_PANE ]]; then
+  _tmux_nested_end() {
+    tmux if -F -t "$TMUX_PANE" '#{@nested}' \
+      "set -pu -t '$TMUX_PANE' @nested ; run -C '#{@nested_sync}'" 2>/dev/null
+  }
+  autoload -Uz add-zsh-hook
+  add-zsh-hook precmd _tmux_nested_end
+fi
 
 # Attach to a running tmux session (or start main) in interactive terminals only (not VS Code,
 # not scripted/non-tty shells, not Omarchy, which has its own tmux binding). If tmux fails, the shell stays usable.
