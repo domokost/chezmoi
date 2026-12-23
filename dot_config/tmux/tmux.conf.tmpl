@@ -144,8 +144,8 @@ set -g status-right-length 150
 set -g status-interval 5
 
 # Tokyo-night-tmux style layout, Tar colours: calm greys, one accent.
-# left: session block (accent, blue while prefix is active), then a thin divider
-set -g @left_on "#[fg=#070809,bg=#{?client_prefix,#8db9e2,#f06a44},bold]  #S #[fg=#{?client_prefix,#8db9e2,#f06a44},bg=default,nobold] "
+# left: the logo triangle, session block (accent, blue while prefix is active), then a thin divider
+set -g @left_on "#[fg=#f06a44,bg=default,nobold] ▼ #[fg=#070809,bg=#{?client_prefix,#8db9e2,#f06a44},bold]  #S #[fg=#{?client_prefix,#8db9e2,#f06a44},bg=default,nobold] "
 set -g @left_off "#[fg=#9a958a,bg=#121315,nobold] 󰌾 #h:#S #[fg=#3a3c40]F12 "
 set -g status-left "#{?@remote,#{E:@left_off},#{E:@left_on}}"
 # right: pane path (text), host and clock (muted)

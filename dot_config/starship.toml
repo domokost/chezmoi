@@ -31,8 +31,8 @@ behind = ""
 diverged = ""
 
 [character]
-success_symbol = "[ ▼](fg:accent) "
-error_symbol = "[ ▼](fg:danger) "
+success_symbol = "[ ❯](fg:accent) "
+error_symbol = "[ ❯](fg:danger) "
 
 [hostname]
 ssh_only = true
