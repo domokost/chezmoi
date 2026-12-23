@@ -20,6 +20,7 @@ CLAUDE.md
 .config/nvim/lua/plugins/vim-tmux-navigator.lua
 .config/starship.toml
 .config/tmux/plugins
+.config/nvim/colors
 {{- else }}
 # Omarchy-only glue
 .config/zsh/omarchy.zsh

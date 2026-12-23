@@ -1,23 +1,23 @@
-palette = "hackerman"
+palette = "tar_dark"
 add_newline = false
 
 format = "$directory$git_branch$git_status$character"
 right_format = "$hostname"
 
 [directory]
-style = "fg:blue"
+style = "fg:ink"
 format = "[$path]($style)"
 truncation_length = 1
 truncate_to_repo = false
 
 [git_branch]
 symbol = ""
-style = "fg:subtext"
+style = "fg:muted"
 format = "[ $branch]($style)"
 
 # one-character markers, nothing when the tree is clean
 [git_status]
-style = "fg:cyan"
+style = "fg:warning"
 format = "([$all_status]($style))"
 modified = "*"
 staged = "+"
@@ -31,24 +31,28 @@ behind = ""
 diverged = ""
 
 [character]
-success_symbol = "[ ❯](fg:accent) "
-error_symbol = "[ ❯](fg:danger) "
+success_symbol = "[ ▼](fg:accent) "
+error_symbol = "[ ▼](fg:danger) "
 
 [hostname]
 ssh_only = true
-style = "fg:subtext"
+style = "fg:muted"
 format = "[$hostname]($style)"
 
-# Hackerman (omarchy) palette, with a darker background
-[palettes.hackerman]
-base = "#05060b"
-surface0 = "#121626"
-surface1 = "#1f253a"
-text = "#ddf7ff"
-subtext = "#c4d2ed"
-accent = "#82fb9c"
-green = "#50f872"
-yellow = "#50f7d4"
-blue = "#829dd4"
-cyan = "#7cf8f7"
-danger = "#ff5c7a"
+# Tar Dark palette (from tar-brandkit/design-system/themes/starship)
+[palettes.tar_dark]
+canvas = "#070809"
+surface = "#121315"
+inset = "#1a1b1e"
+ink = "#f3f0e8"
+text = "#d8d0bf"
+muted = "#9a958a"
+rule = "#26272a"
+control = "#6c6f74"
+accent = "#f06a44"
+success = "#83bf8e"
+warning = "#ddb052"
+danger = "#f2839f"
+info = "#8db9e2"
+magenta = "#ce9ad0"
+cyan = "#7fc4c2"

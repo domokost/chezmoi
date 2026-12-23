@@ -132,25 +132,25 @@ bind -T off F12 {
 # prefix F12: send F12 to the inner tmux (when that one has a nested tmux itself)
 bind F12 send-keys F12
 
-# Hackerman (omarchy) palette, darker background
-#   bg transparent (terminal #05060b)  surface #121626 / #1f253a  muted #5f6a8c  text #ddf7ff
-#   accent #82fb9c  alt #50f7d4  blue #829dd4
+# Tar Dark palette (tar-brandkit design system)
+#   bg transparent (terminal #070809)  surface #121315  rule #26272a  muted #9a958a  text #d8d0bf  ink #f3f0e8
+#   accent #f06a44 (session block, current window)  info #8db9e2 (prefix active)  danger #f2839f
 set -g status-position top
 set -g status-justify left
 # (@remote: keys go to a nested tmux, see F12: flat grey bar, no accents)
-set -g status-style "#{?@remote,bg=#121626#,fg=#3b4463,bg=default#,fg=#c4d2ed}"
+set -g status-style "#{?@remote,bg=#121315#,fg=#3a3c40,bg=default#,fg=#d8d0bf}"
 set -g status-left-length 100
 set -g status-right-length 150
 set -g status-interval 5
 
-# Tokyo-night-tmux style layout, Hackerman colours.
-# left: session block (green, blue while prefix is active), then a thin divider
-set -g @left_on "#[fg=#05060b,bg=#{?client_prefix,#50f7d4,#82fb9c},bold]  #S #[fg=#{?client_prefix,#50f7d4,#82fb9c},bg=default,nobold] "
-set -g @left_off "#[fg=#5f6a8c,bg=#121626,nobold] 󰌾 #h:#S #[fg=#3b4463]F12 "
+# Tokyo-night-tmux style layout, Tar colours: calm greys, one accent.
+# left: session block (accent, blue while prefix is active), then a thin divider
+set -g @left_on "#[fg=#070809,bg=#{?client_prefix,#8db9e2,#f06a44},bold]  #S #[fg=#{?client_prefix,#8db9e2,#f06a44},bg=default,nobold] "
+set -g @left_off "#[fg=#9a958a,bg=#121315,nobold] 󰌾 #h:#S #[fg=#3a3c40]F12 "
 set -g status-left "#{?@remote,#{E:@left_off},#{E:@left_on}}"
-# right: pane path (cyan), host (blue), clock (muted)
-set -g @right_on "#[fg=#7cf8f7,bg=default]󰉋 #{b:pane_current_path} #[fg=#1f253a]│ #[fg=#829dd4] #h #[fg=#1f253a]│ #[fg=#5f6a8c]󰥔 %H:%M "
-set -g @right_off "#[fg=#3b4463,bg=#121626]%H:%M "
+# right: pane path (text), host and clock (muted)
+set -g @right_on "#[fg=#d8d0bf,bg=default]󰉋 #{b:pane_current_path} #[fg=#26272a]│ #[fg=#9a958a] #h #[fg=#26272a]│ #[fg=#9a958a]󰥔 %H:%M "
+set -g @right_off "#[fg=#3a3c40,bg=#121315]%H:%M "
 set -g status-right "#{?@remote,#{T:@right_off},#{T:@right_on}}"
 
 # no underline anywhere: the active window is shown with colour only
@@ -158,25 +158,25 @@ set -g window-status-style "none"
 set -g window-status-current-style "none"
 set -g window-status-last-style "none"
 set -g window-status-separator ""
-# inactive: boxed digit (blue) + muted name; red name + bell icon after a bell
-set -g @win_on "#[fg=#829dd4,bg=default,nobold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #{?window_bell_flag,#[fg=#ff5c7a]#W 󰂞,#[fg=#5f6a8c]#W} "
-set -g @win_off "#[fg=#3b4463,bg=#121626,nobold] #I #{?window_bell_flag,#[fg=#ff5c7a]#W,#W} "
+# inactive: boxed digit + name, both muted; red name + bell icon after a bell
+set -g @win_on "#[fg=#9a958a,bg=default,nobold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #{?window_bell_flag,#[fg=#f2839f]#W 󰂞,#[fg=#9a958a]#W} "
+set -g @win_off "#[fg=#3a3c40,bg=#121315,nobold] #I #{?window_bell_flag,#[fg=#f2839f]#W,#W} "
 set -g window-status-format "#{?@remote,#{E:@win_off},#{E:@win_on}}"
-# active: surface-filled block, green digit + bright bold name
-set -g @cur_on "#[fg=#82fb9c,bg=#121626,bold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #[fg=#ddf7ff]#W #[fg=#121626,bg=default,nobold]"
-set -g @cur_off "#[fg=#5f6a8c,bg=#121626,nobold] #I #W "
+# active: surface-filled block, accent digit + ink bold name
+set -g @cur_on "#[fg=#f06a44,bg=#121315,bold]  #{?#{==:#I,1},󰎤,#{?#{==:#I,2},󰎧,#{?#{==:#I,3},󰎪,#{?#{==:#I,4},󰎭,#{?#{==:#I,5},󰎱,#{?#{==:#I,6},󰎳,#{?#{==:#I,7},󰎶,#{?#{==:#I,8},󰎹,#{?#{==:#I,9},󰎼,󰿩}}}}}}}}} #[fg=#f3f0e8]#W #[fg=#121315,bg=default,nobold]"
+set -g @cur_off "#[fg=#9a958a,bg=#121315,nobold] #I #W "
 set -g window-status-current-format "#{?@remote,#{E:@cur_off},#{E:@cur_on}}"
 set -g window-status-activity-style "none"
 set -g window-status-bell-style "none"
 
-set -g pane-border-style "fg=#1f253a"
-set -g pane-active-border-style "fg=#82fb9c"
-set -g message-style "bg=#121626,fg=#ddf7ff"
-set -g message-command-style "bg=#121626,fg=#50f7d4"
-set -g mode-style "bg=#1f253a,fg=#ddf7ff"
-set -g display-panes-colour "#5f6a8c"
-set -g display-panes-active-colour "#82fb9c"
-set -g clock-mode-colour "#82fb9c"
+set -g pane-border-style "fg=#26272a"
+set -g pane-active-border-style "fg=#f06a44"
+set -g message-style "bg=#121315,fg=#f3f0e8"
+set -g message-command-style "bg=#121315,fg=#9a958a"
+set -g mode-style "bg=#26272a,fg=#f3f0e8"
+set -g display-panes-colour "#9a958a"
+set -g display-panes-active-colour "#f06a44"
+set -g clock-mode-colour "#f06a44"
 
 # plugins (cloned by chezmoi, see .chezmoiexternal.toml)
 set -g @plugin 'tmux-plugins/tpm'
