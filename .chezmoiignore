@@ -1,5 +1,8 @@
 README.md
 CLAUDE.md
+INDEX.md
+install.sh
+secrets
 {{- $osid := "" }}
 {{- if hasKey .chezmoi "osRelease" }}{{ $osid = .chezmoi.osRelease.id }}{{ end }}
 {{- if eq $osid "omarchy" }}
@@ -9,12 +12,10 @@ CLAUDE.md
 .config/nvim/lazy-lock.json
 .config/nvim/lazyvim.json
 .config/nvim/LICENSE
-.config/nvim/README.md
 .config/nvim/.gitignore
 .config/nvim/.neoconf.json
 .config/nvim/stylua.toml
 .config/nvim/lua/config
-.config/nvim/lua/plugins/example.lua
 .config/nvim/lua/plugins/lualine.lua
 .config/nvim/lua/plugins/vim-astro.lua
 .config/nvim/lua/plugins/vim-tmux-navigator.lua

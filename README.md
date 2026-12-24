@@ -1,38 +1,74 @@
-# chezmoi
+# dotfiles
+
+My shell, tmux and Neovim setup, managed with [chezmoi](https://www.chezmoi.io/).
+Works on Debian/Ubuntu and on Arch-based systems, including Omarchy.
 
 ## Install
 
-On a fresh Debian/Ubuntu machine:
+Run as your normal user:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/domokost/chezmoi/main/dot_local/bin/executable_install-dotfiles | bash
+curl -fsSL https://raw.githubusercontent.com/domokost/chezmoi/main/install.sh | bash
 ```
 
-This installs apt prerequisites, Homebrew, the CLI tools the config uses
-(neovim, tmux, fzf, zoxide, eza, bat, dust, duf, starship, ...), applies the
-dotfiles with chezmoi, bootstraps zinit and LazyVim, and switches the login
-shell to zsh. Once applied it is available as `~/.local/bin/install-dotfiles`
-(`--no-chsh`, `--no-nvim` to skip steps).
+This installs the CLI tools (neovim, tmux, fzf, zoxide, eza, bat, starship, ...),
+applies the dotfiles, sets up the zsh and Neovim plugins, and makes zsh the login
+shell. Files it would overwrite are first copied to
+`~/.local/state/dotfiles-backup/`. Re-run it any time with `install-dotfiles`.
+
+> `dot_gitconfig` contains my name and email. If you are not me, fork the repo,
+> change that file, and install with
+> `curl -fsSL https://raw.githubusercontent.com/YOU/chezmoi/main/install.sh | DOTFILES_REPO=YOU/chezmoi bash`.
+> Replace `.sops.yaml` and `secrets/` with your own too; without my key they are skipped.
+
+To pass options, add them after `bash -s --`:
+
+| Option | Effect |
+|---|---|
+| `--no-chsh` | keep the current login shell |
+| `--no-nvim` | don't install the Neovim plugins |
+| `--no-system` | skip everything that needs sudo |
+| `--force` | overwrite locally changed files without asking |
+| `--branch REF` | install from another branch |
 
 ## Servers
 
-On a Debian/Ubuntu server, run once (and re-run any time) from your account.
-The repo is private, so copy the script over and give it GitHub access (an
-existing `gh auth login` on the server, or a token):
+For a full Debian/Ubuntu server setup:
 
 ```sh
-scp dot_local/bin/executable_setup-server HOST:setup-server
-ssh -t HOST 'sudo GH_TOKEN=<token> bash setup-server'   # or without GH_TOKEN if gh is logged in
+curl -fsSL https://raw.githubusercontent.com/domokost/chezmoi/main/install.sh | bash -s -- --server
 ```
 
-It installs the developer toolset (build/debug/network tools, GitHub CLI,
-Docker, Rust, Claude Code, opencode), enables unattended security/stable
-upgrades, and applies these dotfiles for you. `--help` lists the options
-(`--auto-reboot`, `--no-docker`, ...). Afterwards: `sudo ~/.local/bin/setup-server`.
+On top of the dotfiles this installs build, debug and network tools, GitHub CLI,
+Docker, Rust, Claude Code and opencode, and turns on unattended upgrades. Skip
+parts with `--no-docker`, `--no-rust`, `--no-claude`, `--no-opencode` or
+`--no-nvim`; `--server --help` lists everything. As root without sudo, add
+`--user NAME`. Afterwards: `sudo ~/.local/bin/setup-server`.
 
-## Omarchy / Arch
+## Secrets
 
-`install-dotfiles` also works on Arch-based systems (pacman, no Homebrew). On
-Omarchy the theme-related files (nvim, tmux.conf, starship.toml) are left to
-Omarchy, bash remains the login shell and starts zsh interactively
-(`touch ~/.config/no-zsh` to opt out).
+Environment variables such as API keys are in `secrets/env.sops.yaml`, encrypted
+with [sops](https://getsops.io/) and [age](https://age-encryption.org/). They are
+decrypted to `~/.config/secrets/env.sh` when the dotfiles are applied. Machines
+without the key skip this step.
+
+```sh
+dotfiles-secrets edit      # edit, re-encrypt and apply
+dotfiles-secrets status    # list variable names, without values
+```
+
+To enable secrets on another machine, copy the key there and apply:
+
+```sh
+ssh HOST 'mkdir -p -m 700 ~/.config/sops/age'
+scp -p ~/.config/sops/age/keys.txt HOST:.config/sops/age/
+ssh -t HOST 'zsh -lc "chezmoi apply"'
+```
+
+The key can't be recovered if it is lost, so keep a copy in a password manager.
+
+## Omarchy
+
+Omarchy keeps its own Neovim setup, starship prompt and tmux plugins. Bash stays
+the login shell and starts zsh in interactive terminals; to turn that off, run
+`touch ~/.config/no-zsh`.

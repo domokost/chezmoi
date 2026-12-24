@@ -2,14 +2,8 @@
 # Set up a Debian/Ubuntu server: developer tools, unattended upgrades and the
 # chezmoi dotfiles for one user. Run as root, via sudo, from that user:
 #
+#   curl -fsSL https://raw.githubusercontent.com/domokost/chezmoi/main/install.sh | bash -s -- --server
 #   sudo ~/.local/bin/setup-server [options]        # once the dotfiles are applied
-#   sudo GH_TOKEN=<token> bash setup-server [options]
-#
-# The dotfiles repo is private: the user needs GitHub access, either an existing
-# `gh auth login` or a token in GH_TOKEN (used once for `gh auth login`). Without
-# it everything else is still done and the script exits 3.
-# First time on a new server, copy the script over:
-#   scp dot_local/bin/executable_setup-server HOST:setup-server && ssh -t HOST sudo bash setup-server
 #
 # Unattended and idempotent: safe to re-run (e.g. from cron) at any time.
 #
@@ -26,9 +20,8 @@
 #   --no-nvim        skip the headless LazyVim plugin sync
 #
 # What it does:
-#   root:  build/debug/network tools (as on `code`); GitHub CLI and
-#          Docker from their official apt repos; unattended-upgrades for
-#          security + -updates (run once now), kernel/dependency cleanup; zsh as the
+#   root:  build/debug/network tools; GitHub CLI and Docker from
+#          their official apt repos; unattended-upgrades for security + -updates (run once now), kernel/dependency cleanup; zsh as the
 #          user's login shell; a user-owned /home/linuxbrew for Homebrew.
 #   user:  install-dotfiles --no-system --force (Homebrew CLI tools, chezmoi
 #          apply with a backup of anything it overwrites, zinit, LazyVim),
@@ -37,7 +30,7 @@
 
 set -euo pipefail
 
-GITHUB_USER="domokost"
+DOTFILES_REPO="${DOTFILES_REPO:-domokost/chezmoi}"
 BRANCH="main"
 BRANCH_SET=0
 TARGET_USER="${SUDO_USER:-}"
@@ -48,7 +41,6 @@ DO_CLAUDE=1
 DO_OPENCODE=1
 NVIM_FLAG=""
 
-# Mirrors the developer toolset on `code`.
 APT_PACKAGES=(
   # base / Homebrew prerequisites
   build-essential procps curl wget file git zsh ca-certificates gnupg lsb-release
@@ -280,33 +272,9 @@ prepare_homebrew() {
 
 # ---------------------------------------------------------------- user steps
 
-REPO_URL="https://github.com/$GITHUB_USER/chezmoi.git"
-DOTFILES_SKIPPED=0
-
-can_read_repo() { as_user git ls-remote -q "$REPO_URL" HEAD >/dev/null 2>&1; }
-
-# The dotfiles repo is private: the user needs GitHub credentials. Use an
-# existing `gh` login, or GH_TOKEN passed in (sudo GH_TOKEN=... setup-server),
-# and make git use gh as its credential helper.
-ensure_github_access() {
-  can_read_repo && return 0
-  command -v gh >/dev/null || return 1
-  if [ -n "${GH_TOKEN:-}" ] && ! as_user gh auth status >/dev/null 2>&1; then
-    log "Logging $TARGET_USER in to GitHub CLI with GH_TOKEN"
-    as_user gh auth login --hostname github.com --git-protocol https --with-token <<<"$GH_TOKEN" || warn "gh auth login failed"
-  fi
-  as_user gh auth status >/dev/null 2>&1 || return 1
-  as_user gh auth setup-git --hostname github.com
-  can_read_repo
-}
+REPO_URL="https://github.com/$DOTFILES_REPO.git"
 
 run_install_dotfiles() {
-  if ! ensure_github_access; then
-    warn "$TARGET_USER cannot read $REPO_URL (private): skipping the dotfiles."
-    warn "As $TARGET_USER run 'gh auth login' (or pass a token: sudo GH_TOKEN=<token> $0), then run this again."
-    DOTFILES_SKIPPED=1
-    return
-  fi
   local src script
   src="$(as_user chezmoi source-path 2>/dev/null || echo "$TARGET_HOME/.local/share/chezmoi")"
   if [ ! -d "$src/.git" ]; then
@@ -332,16 +300,9 @@ run_install_dotfiles() {
   script="$(mktemp)"
   # INSTALL_DOTFILES=path: use a local copy, for testing changes before pushing
   cp "${INSTALL_DOTFILES:-$src/dot_local/bin/executable_install-dotfiles}" "$script"
-  if ! grep -q -- '--no-system' "$script"; then
-    warn "the install-dotfiles in $src ($(as_user git -C "$src" branch --show-current)) is too old for setup-server: skipping the dotfiles."
-    warn "Commit or stash the local changes in $src, then re-run with --branch, or merge the branch into main."
-    rm -f "$script"
-    DOTFILES_SKIPPED=1
-    return
-  fi
   chmod 0755 "$script"
   # shellcheck disable=SC2086
-  as_user bash "$script" --no-system --force $NVIM_FLAG
+  as_user env DOTFILES_REPO="$DOTFILES_REPO" bash "$script" --no-system --force $NVIM_FLAG
   rm -f "$script"
 }
 
@@ -383,15 +344,11 @@ install_gh
 configure_unattended_upgrades
 prepare_homebrew
 run_install_dotfiles
-# zsh without the dotfiles would greet the user with zsh-newuser-install
-[ "$DOTFILES_SKIPPED" -eq 1 ] || set_login_shell
+# after the dotfiles: without them zsh would greet the user with zsh-newuser-install
+set_login_shell
 [ "$DO_RUST" -eq 0 ] || install_rust
 [ "$DO_CLAUDE" -eq 0 ] || install_claude
 [ "$DO_OPENCODE" -eq 0 ] || install_opencode
 
 log "Done on $(hostname) for $TARGET_USER."
 [ ! -f /var/run/reboot-required ] || warn "a reboot is required to finish upgrades (sudo reboot)"
-if [ "$DOTFILES_SKIPPED" -eq 1 ]; then
-  warn "dotfiles were NOT applied (see the warnings above), so the login shell was not changed either."
-  exit 3
-fi

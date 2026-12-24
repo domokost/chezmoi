@@ -22,10 +22,6 @@ else
 fi
 source "$OMARCHY_PATH/default/bash/rc"
 {{ end }}
-# don't put duplicate lines or lines starting with space in the history.
-# See bash(1) for more options
-HISTCONTROL=ignoreboth
-
 # append to the history file, don't overwrite it
 shopt -s histappend
 
@@ -173,6 +169,9 @@ command -v fzf &> /dev/null && _fzf_init="$(fzf --bash 2>/dev/null)" && eval "$_
 
 # Rust toolchain (rustup installed with --no-modify-path)
 [ -r "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+
+# Secrets decrypted by chezmoi (dotfiles-secrets edit); interactive shells only
+[[ $- == *i* && -r ~/.config/secrets/env.sh ]] && . ~/.config/secrets/env.sh
 {{ if $omarchy }}
 # Omarchy keeps bash as the login shell (its tooling and session env expect it);
 # interactive terminals hand off to zsh. Opt out: touch ~/.config/no-zsh or NO_ZSH=1.

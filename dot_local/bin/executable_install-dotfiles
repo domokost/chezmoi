@@ -2,7 +2,7 @@
 # Install dependencies and apply the chezmoi dotfiles.
 #
 # Fresh machine:
-#   curl -fsSL https://raw.githubusercontent.com/domokost/chezmoi/main/dot_local/bin/executable_install-dotfiles | bash
+#   curl -fsSL https://raw.githubusercontent.com/domokost/chezmoi/main/install.sh | bash
 # Afterwards (installed as ~/.local/bin/install-dotfiles):
 #   install-dotfiles [--no-chsh] [--no-nvim] [--no-system] [--force] [--branch REF]
 #
@@ -14,6 +14,9 @@
 #   ~/.local/state/dotfiles-backup/<timestamp>/
 #   --branch REF branch to clone on first init (default: the repo's default)
 #
+# DOTFILES_REPO=you/your-fork installs from a fork.
+# Secrets are only decrypted if the age key is in ~/.config/sops/age/keys.txt.
+#
 # Idempotent: safe to re-run. Targets Debian/Ubuntu (apt) + Homebrew on Linux,
 # which is what ~/.zshrc and ~/.bashrc expect (/home/linuxbrew/.linuxbrew).
 # On Arch-based systems (pacman, e.g. Omarchy) everything comes from pacman, no
@@ -21,12 +24,12 @@
 
 set -euo pipefail
 
-GITHUB_USER="domokost"
+DOTFILES_REPO="${DOTFILES_REPO:-domokost/chezmoi}"
 BREW_BIN="/home/linuxbrew/.linuxbrew/bin/brew"
 
 APT_PACKAGES=(build-essential procps curl file git zsh)
-BREW_PACKAGES=(chezmoi neovim tmux fzf zoxide eza bat dust duf ripgrep fd lazygit starship)
-PACMAN_PACKAGES=(git curl zsh chezmoi neovim tmux fzf zoxide eza bat dust duf ripgrep fd lazygit starship)
+BREW_PACKAGES=(chezmoi neovim tmux fzf zoxide eza bat dust duf ripgrep fd lazygit starship sops age)
+PACMAN_PACKAGES=(git curl zsh chezmoi neovim tmux fzf zoxide eza bat dust duf ripgrep fd lazygit starship sops age)
 
 use_pacman=0
 if ! command -v apt-get >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
@@ -47,7 +50,7 @@ while [ $# -gt 0 ]; do
     --no-system) do_system=0; do_chsh=0 ;;
     --force) force=1 ;;
     --branch) branch="${2:?--branch needs a value}"; shift ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -109,6 +112,8 @@ backup_local_changes() {
   while IFS= read -r line; do
     rel="${line:3}"
     [ -f "$HOME/$rel" ] || continue
+    # generated from the encrypted source: no plaintext copies of old secrets
+    [[ "$rel" != .config/secrets/* ]] || continue
     mkdir -p "$dir/$(dirname "$rel")"
     cp -p "$HOME/$rel" "$dir/$rel"
     n=$((n + 1))
@@ -126,8 +131,8 @@ apply_dotfiles() {
     backup_local_changes
     chezmoi apply "${flags[@]}"
   else
-    log "Initialising and applying dotfiles from github.com/$GITHUB_USER/chezmoi"
-    chezmoi init ${branch:+--branch "$branch"} "https://github.com/$GITHUB_USER/chezmoi.git"
+    log "Initialising and applying dotfiles from github.com/$DOTFILES_REPO"
+    chezmoi init ${branch:+--branch "$branch"} "https://github.com/$DOTFILES_REPO.git"
     backup_local_changes
     chezmoi apply "${flags[@]}"
   fi
@@ -171,4 +176,6 @@ elif [ "$do_chsh" -eq 1 ]; then
   set_default_shell
 fi
 
+[ -r "$HOME/.config/sops/age/keys.txt" ] ||
+  log "No age key in ~/.config/sops/age/keys.txt, so secrets were skipped. Copy it there and run: chezmoi apply"
 log "Done. Log out and back in (or run: exec zsh) to start using the new shell."
