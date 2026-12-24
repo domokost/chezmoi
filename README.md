@@ -74,8 +74,13 @@ An optional toolset for coding agents such as Claude Code, about 1 GB plus a
 browser, for Debian/Ubuntu: Chromium with the Playwright MCP server, a Python with
 data, office and PDF packages (`hcpy`), linters, database clients, and the Azure
 and Cloudflare CLIs. It also installs my global [`CLAUDE.md`](dot_claude/CLAUDE.md),
-which tells agents what is there. The selection started from
+which tells agents what is there, and my Claude Code settings and status line. The selection started from
 [HolyClaude](https://github.com/CoderLuii/HolyClaude).
+
+The settings in [`claude-settings.json`](.chezmoitemplates/claude-settings.json)
+are merged into `~/.claude/settings.json`, so other settings on a machine are kept.
+They include `"defaultMode": "auto"`, which lets Claude Code run most commands
+without asking.
 
 ```sh
 sudo ~/.local/bin/agent-tools system-deps   # once: browser libraries, fonts, ffmpeg

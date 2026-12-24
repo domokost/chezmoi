@@ -6,7 +6,7 @@ LICENSE
 install.sh
 secrets
 {{- if not (stat (joinPath .chezmoi.homeDir ".local/share/agent-tools/.installed")) }}
-# Global agent instructions describe the agent-tools: only where those are installed
+# Agent instructions and Claude Code settings: only where the agent-tools are installed
 .claude
 .pi
 {{- end }}

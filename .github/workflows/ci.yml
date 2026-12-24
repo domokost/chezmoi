@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
 
       - name: Lint shell scripts
-        run: shellcheck install.sh dot_local/bin/executable_*
+        run: shellcheck install.sh dot_local/bin/executable_* dot_claude/executable_statusline.sh
 
       - name: Scan history for secrets
         run: |

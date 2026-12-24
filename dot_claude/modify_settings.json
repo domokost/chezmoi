@@ -1,0 +1,14 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Merges .chezmoitemplates/claude-settings.json over the existing file: shared
+       settings win, settings only this machine has are kept. If nothing differs the
+       file is left byte for byte as Claude Code wrote it. */ -}}
+{{- $current := dict -}}
+{{- if .chezmoi.stdin | trim }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
+{{- $shared := includeTemplate "claude-settings.json" . | fromJson -}}
+{{- if not (stat (joinPath .chezmoi.homeDir "workspace/agent-memory")) }}{{ $shared = omit $shared "autoMemoryDirectory" }}{{ end -}}
+{{- $merged := mergeOverwrite (deepCopy $current) $shared -}}
+{{- if eq (toJson $merged) (toJson $current) -}}
+{{ .chezmoi.stdin }}
+{{- else -}}
+{{ toPrettyJson $merged }}
+{{- end -}}

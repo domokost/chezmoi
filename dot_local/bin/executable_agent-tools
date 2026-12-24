@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tools for coding agents (and people): pinned Node and Python CLIs, a Python
 # with data/office/PDF packages (hcpy), Chromium with the Playwright MCP server,
-# Azure and Cloudflare CLIs, and the global CLAUDE.md that describes them.
+# Azure and Cloudflare CLIs, the global CLAUDE.md that describes them, and the
+# Claude Code settings and status line.
 # Debian/Ubuntu with Homebrew. The selection started from CoderLuii/HolyClaude.
 #
 #   agent-tools install            install or update everything; no root, re-runnable
@@ -103,12 +104,14 @@ install_tools() {
   wrap chromium "exec \"$chrome\" \"\$@\""
 
   log "Agent config"
-  # .chezmoiignore leaves CLAUDE.md out until this marker exists
+  # .chezmoiignore leaves ~/.claude and ~/.pi out until this marker exists
   if [ ! -e "$DATA/.installed" ]; then
-    if [ -f "$HOME/.claude/CLAUDE.md" ] && [ ! -L "$HOME/.claude/CLAUDE.md" ]; then
-      cp -p "$HOME/.claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md.before-agent-tools"
-      echo "kept your previous file as ~/.claude/CLAUDE.md.before-agent-tools"
-    fi
+    for p in CLAUDE.md settings.json statusline.sh; do
+      if [ -f "$HOME/.claude/$p" ] && [ ! -L "$HOME/.claude/$p" ]; then
+        cp -p "$HOME/.claude/$p" "$HOME/.claude/$p.before-agent-tools"
+        echo "kept your previous file as ~/.claude/$p.before-agent-tools"
+      fi
+    done
     touch "$DATA/.installed"
   fi
   chezmoi apply "$HOME/.claude" "$HOME/.pi"
