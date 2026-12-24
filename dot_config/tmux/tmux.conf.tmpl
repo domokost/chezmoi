@@ -83,6 +83,12 @@ bind -T copy-mode-vi v send -X begin-selection
 set -g prefix2 C-s
 bind C-j send-prefix
 
+{{ else -}}
+# Second prefix: C-Space (C-b still works). C-Space C-Space sends it on, e.g. to
+# Neovim's completion menu.
+set -g prefix2 C-Space
+bind C-Space send-prefix -2
+
 {{ end -}}
 # Enable OSC 52 clipboard forwarding (e.g. remote Neovim yanks, Claude Code /copy)
 set -as terminal-features ",*:clipboard"
@@ -140,11 +146,12 @@ bind F12 {
   }
 }
 bind -T off F12 { run -C '#{@keys_to_local}' }
-# In remote mode C-b (the prefix on the remote) goes to the inner tmux, and the
+# In remote mode C-b or C-Space (the prefixes on the remote) go to the inner tmux, and the
 # off_prefix table remembers it for one key. C-b F12 then switches back here and
 # sends F12 on, so the inner tmux is not left waiting for a command key. Any
 # other key goes on to the inner tmux (send-keys alone sends the key pressed).
 bind -T off C-b { send-keys C-b ; switch-client -T off_prefix }
+bind -T off C-Space { send-keys C-Space ; switch-client -T off_prefix }
 bind -T off_prefix F12 { send-keys F12 ; run -C '#{@keys_to_local}' }
 bind -T off_prefix Any send-keys
 # A client that attaches gets the keys: the switched-off state lives in session
