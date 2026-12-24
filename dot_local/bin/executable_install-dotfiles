@@ -146,9 +146,17 @@ bootstrap_zsh() {
 
 bootstrap_nvim() {
   # restore = install the versions pinned in lazy-lock.json (sync would update
-  # them and leave the managed lockfile modified on every machine)
+  # them and leave the managed lockfile modified on every machine). On a fresh
+  # machine LazyVim first installs the latest versions by itself and rewrites the
+  # lockfile, so put the pinned one back and restore again.
   log "Installing Neovim plugins (LazyVim, pinned versions)"
+  local lock="$HOME/.config/nvim/lazy-lock.json" pinned
+  pinned="$(cat "$lock" 2>/dev/null || true)"
   nvim --headless "+Lazy! restore" +qa || warn "Neovim plugin install failed; run :Lazy restore manually"
+  if [ -n "$pinned" ] && [ "$(cat "$lock" 2>/dev/null || true)" != "$pinned" ]; then
+    printf '%s\n' "$pinned" > "$lock"
+    nvim --headless "+Lazy! restore" +qa || warn "Neovim plugin restore failed; run :Lazy restore manually"
+  fi
 }
 
 set_default_shell() {
@@ -157,7 +165,7 @@ set_default_shell() {
   [ "${SHELL:-}" != "$zsh_path" ] || return 0
   log "Setting default shell to $zsh_path"
   grep -qx "$zsh_path" /etc/shells || echo "$zsh_path" | $SUDO tee -a /etc/shells >/dev/null
-  $SUDO chsh -s "$zsh_path" "$USER" || warn "chsh failed; run: chsh -s $zsh_path"
+  $SUDO chsh -s "$zsh_path" "$(id -un)" || warn "chsh failed; run: chsh -s $zsh_path"
 }
 
 if [ "$use_pacman" -eq 1 ]; then
