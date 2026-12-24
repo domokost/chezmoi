@@ -41,8 +41,11 @@ zinit light zsh-users/zsh-completions
 _zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
 mkdir -p "${_zcompdump:h}"
 autoload -Uz compinit
-if [[ -n ${_zcompdump}(#qN.mh+24) ]]; then
+# the (#q) glob needs extendedglob; without it the test is always true
+() { setopt localoptions extendedglob; [[ ! -s $_zcompdump || -n ${_zcompdump}(#qN.mh+24) ]] }
+if (( $? == 0 )); then
   compinit -d "$_zcompdump"
+  touch "$_zcompdump"  # compinit leaves an unchanged dump alone; restart the 24 hours
 else
   compinit -C -d "$_zcompdump"
 fi

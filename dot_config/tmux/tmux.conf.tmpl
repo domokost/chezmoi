@@ -186,11 +186,15 @@ set -g @plugin 'tmux-plugins/tmux-yank'
 
 {{- if not (or $omarchy $wsl) }}
 
-# Servers: sessions survive reboots. Windows, panes, directories and the visible
-# text are saved every 5 minutes and restored when the tmux server starts.
+# Servers: sessions survive reboots. Windows, panes and directories are saved
+# every 5 minutes and restored when the tmux server starts. The visible text is not:
+# it would end up on disk unencrypted, secrets included.
 set -g @plugin 'tmux-plugins/tmux-resurrect'
 set -g @plugin 'tmux-plugins/tmux-continuum'
-set -g @resurrect-capture-pane-contents 'on'
+set -g @resurrect-capture-pane-contents 'off'
+# the default keys, C-s and C-r, are taken above (status bar, reload)
+set -g @resurrect-save 'M-s'
+set -g @resurrect-restore 'M-r'
 set -g @continuum-save-interval '5'
 set -g @continuum-restore 'on'
 {{- end }}

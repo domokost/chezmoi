@@ -1,4 +1,4 @@
 return {
-  -- add gruvbox
+  -- Astro syntax highlighting
   { "wuelnerdotexe/vim-astro" },
 }

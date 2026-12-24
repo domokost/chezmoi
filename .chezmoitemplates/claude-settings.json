@@ -21,7 +21,13 @@
   "theme": "dark",
   "agentPushNotifEnabled": true,
   "permissions": {
-    "defaultMode": "auto"
+    "defaultMode": "auto",
+    "deny": [
+      "Read(~/.config/sops/age/**)",
+      "Read(~/.config/secrets/**)",
+      "Read(~/.ssh/id_*)",
+      "Read(~/.config/gh/hosts.yml)"
+    ]
   },
   "skillOverrides": {
     "anthropic-skills:docs": "off",

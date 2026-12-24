@@ -1,8 +1,10 @@
 set undodir=~/.vim/undodir
+if !isdirectory($HOME . '/.vim/undodir')
+  call mkdir($HOME . '/.vim/undodir', 'p', 0700)
+endif
 set undofile
 set incsearch
 set hlsearch            " Enable highlight search
-set syntax=on
 
 set tabstop=4
 set softtabstop=4
@@ -18,6 +20,7 @@ set noerrorbells
 set autoindent
 set smartindent
 set nowrap
+set ignorecase          " smartcase only works together with this
 set smartcase
 set nu
 
@@ -67,7 +70,7 @@ augroup tar
 augroup END
 
 set background=dark     " Set background
-colorscheme catppuccin_mocha    " Set color scheme
+silent! colorscheme catppuccin_mocha    " Set color scheme (missing until the first PlugInstall)
 
 let g:lightline = { 'colorscheme': 'catppuccin_mocha' }
 
