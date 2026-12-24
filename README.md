@@ -66,7 +66,15 @@ scp -p ~/.config/sops/age/keys.txt HOST:.config/sops/age/
 ssh -t HOST 'zsh -lc "chezmoi apply"'
 ```
 
-The key can't be recovered if it is lost, so keep a copy in a password manager.
+The key can't be recovered if it is lost, so keep a copy in a password manager. If no
+other machine is at hand, copy the whole key file from there (mine is in Bitwarden):
+
+```sh
+mkdir -p -m 700 ~/.config/sops/age
+(umask 077 && cat > ~/.config/sops/age/keys.txt)   # paste, Enter, then Ctrl-D
+age-keygen -y ~/.config/sops/age/keys.txt          # must match the key in .sops.yaml
+chezmoi apply
+```
 
 ## Agent tools
 
