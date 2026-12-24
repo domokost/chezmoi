@@ -17,6 +17,8 @@
 #   --no-rust        skip rustup (stable toolchain)
 #   --no-claude      skip Claude Code
 #   --no-opencode    skip opencode
+#   --agent-tools    also install the tools for coding agents (about 1 GB plus a
+#                    browser, see agent-tools --help)
 #   --no-nvim        skip the headless LazyVim plugin sync
 #
 # What it does:
@@ -39,6 +41,7 @@ DO_DOCKER=1
 DO_RUST=1
 DO_CLAUDE=1
 DO_OPENCODE=1
+DO_AGENT_TOOLS=0
 NVIM_FLAG=""
 
 APT_PACKAGES=(
@@ -66,6 +69,7 @@ while [ $# -gt 0 ]; do
     --no-rust) DO_RUST=0 ;;
     --no-claude) DO_CLAUDE=0 ;;
     --no-opencode) DO_OPENCODE=0 ;;
+    --agent-tools) DO_AGENT_TOOLS=1 ;;
     --no-nvim) NVIM_FLAG="--no-nvim" ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed -e 's/^# \{0,1\}//' -e '/^#!/d'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -336,6 +340,13 @@ install_opencode() {
   as_user bash -c 'curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path'
 }
 
+# After Claude Code, so that the Playwright MCP server can be added to it
+install_agent_tools() {
+  local tool="$TARGET_HOME/.local/bin/agent-tools"
+  bash "$tool" system-deps
+  as_user "$tool" install || warn "agent-tools reported problems, see above"
+}
+
 # ---------------------------------------------------------------- main
 
 install_apt_packages
@@ -349,6 +360,7 @@ set_login_shell
 [ "$DO_RUST" -eq 0 ] || install_rust
 [ "$DO_CLAUDE" -eq 0 ] || install_claude
 [ "$DO_OPENCODE" -eq 0 ] || install_opencode
+[ "$DO_AGENT_TOOLS" -eq 0 ] || install_agent_tools
 
 log "Done on $(hostname) for $TARGET_USER."
 [ ! -f /var/run/reboot-required ] || warn "a reboot is required to finish upgrades (sudo reboot)"

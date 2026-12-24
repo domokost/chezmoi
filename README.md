@@ -29,6 +29,7 @@ To pass options, add them after `bash -s --`:
 | `--no-nvim` | don't install the Neovim plugins |
 | `--no-system` | skip everything that needs sudo |
 | `--force` | overwrite locally changed files without asking |
+| `--agent-tools` | also install the [agent tools](#agent-tools) |
 | `--branch REF` | install from another branch |
 
 ## Servers
@@ -42,7 +43,7 @@ curl -fsSL https://raw.githubusercontent.com/domokost/chezmoi/main/install.sh | 
 On top of the dotfiles this installs build, debug and network tools, GitHub CLI,
 Docker, Rust, Claude Code and opencode, and turns on unattended upgrades. Skip
 parts with `--no-docker`, `--no-rust`, `--no-claude`, `--no-opencode` or
-`--no-nvim`; `--server --help` lists everything. As root without sudo, add
+`--no-nvim`, or add `--agent-tools`; `--server --help` lists everything. As root without sudo, add
 `--user NAME`. Afterwards: `sudo ~/.local/bin/setup-server`.
 
 ## Secrets
@@ -66,6 +67,32 @@ ssh -t HOST 'zsh -lc "chezmoi apply"'
 ```
 
 The key can't be recovered if it is lost, so keep a copy in a password manager.
+
+## Agent tools
+
+An optional toolset for coding agents such as Claude Code, about 1 GB plus a
+browser, for Debian/Ubuntu: Chromium with the Playwright MCP server, a Python with
+data, office and PDF packages (`hcpy`), linters, database clients, and the Azure
+and Cloudflare CLIs. It also installs my global [`CLAUDE.md`](dot_claude/CLAUDE.md),
+which tells agents what is there. The selection started from
+[HolyClaude](https://github.com/CoderLuii/HolyClaude).
+
+```sh
+sudo ~/.local/bin/agent-tools system-deps   # once: browser libraries, fonts, ffmpeg
+agent-tools install                         # install or update
+agent-tools doctor                          # run every tool
+agent-tools uninstall
+```
+
+To update the pinned versions, in `agent-tools/`:
+
+```sh
+npm install --package-lock-only --ignore-scripts    # after editing package.json
+uv pip compile --upgrade --python-version 3.13 --generate-hashes requirements.in -o requirements.lock
+uv pip compile --upgrade --python-version 3.13 --generate-hashes --prerelease=allow azure.in -o azure.lock
+```
+
+Keep `playwright` at the same version in `package.json` and `requirements.in`.
 
 ## Omarchy
 

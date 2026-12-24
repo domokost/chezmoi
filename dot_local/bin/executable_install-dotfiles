@@ -4,12 +4,14 @@
 # Fresh machine:
 #   curl -fsSL https://raw.githubusercontent.com/domokost/chezmoi/main/install.sh | bash
 # Afterwards (installed as ~/.local/bin/install-dotfiles):
-#   install-dotfiles [--no-chsh] [--no-nvim] [--no-system] [--force] [--branch REF]
+#   install-dotfiles [--no-chsh] [--no-nvim] [--no-system] [--force] [--agent-tools] [--branch REF]
 #
 #   --no-system  skip everything that needs sudo (apt packages, chsh); used by
 #                setup-server, which does those steps itself as root
 #   --force      apply even if managed files were changed locally (no prompt,
 #                for unattended runs)
+#   --agent-tools  also install the tools for coding agents (about 1 GB plus a
+#                browser; Debian/Ubuntu only, see agent-tools --help)
 #   Existing files that the apply would change are always backed up first to
 #   ~/.local/state/dotfiles-backup/<timestamp>/
 #   --branch REF branch to clone on first init (default: the repo's default)
@@ -42,6 +44,7 @@ do_chsh=1
 do_nvim=1
 do_system=1
 force=0
+do_agent_tools=0
 branch=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -49,6 +52,7 @@ while [ $# -gt 0 ]; do
     --no-nvim) do_nvim=0 ;;
     --no-system) do_system=0; do_chsh=0 ;;
     --force) force=1 ;;
+    --agent-tools) do_agent_tools=1 ;;
     --branch) branch="${2:?--branch needs a value}"; shift ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -60,6 +64,7 @@ log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
+[ "$do_agent_tools" -eq 0 ] || command -v apt-get >/dev/null || die "--agent-tools needs Debian/Ubuntu"
 [ "$(uname -s)" = "Linux" ] || die "only Linux is supported"
 [ "$(id -u)" -ne 0 ] || die "run as your normal user, not root (Homebrew refuses to run as root)"
 
@@ -178,6 +183,10 @@ fi
 apply_dotfiles
 bootstrap_zsh
 [ "$do_nvim" -eq 0 ] || bootstrap_nvim
+if [ "$do_agent_tools" -eq 1 ]; then
+  [ "$do_system" -eq 0 ] || $SUDO bash "$HOME/.local/bin/agent-tools" system-deps
+  "$HOME/.local/bin/agent-tools" install || warn "agent-tools reported problems, see above"
+fi
 if [ "$is_omarchy" -eq 1 ]; then
   log "Omarchy detected: keeping bash as the login shell (~/.bashrc starts zsh; opt out with: touch ~/.config/no-zsh)"
 elif [ "$do_chsh" -eq 1 ]; then

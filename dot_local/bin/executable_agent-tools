@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# Tools for coding agents (and people): pinned Node and Python CLIs, a Python
+# with data/office/PDF packages (hcpy), Chromium with the Playwright MCP server,
+# Azure and Cloudflare CLIs, and the global CLAUDE.md that describes them.
+# Debian/Ubuntu with Homebrew. The selection started from CoderLuii/HolyClaude.
+#
+#   agent-tools install            install or update everything; no root, re-runnable
+#   agent-tools doctor             run every tool; exits 1 if one fails
+#   agent-tools uninstall          remove what install created (not brew/apt packages)
+#   sudo agent-tools system-deps   apt packages: browser libraries, fonts, ffmpeg
+#
+# The pinned versions are in agent-tools/ in the dotfiles repo. Toolchains live in
+# ~/.local/share/agent-tools, wrappers in ~/.local/bin. Existing commands that
+# agent-tools did not create are never replaced.
+
+set -euo pipefail
+
+DATA="${HOME:?}/.local/share/agent-tools"
+BIN="${HOME:?}/.local/bin"
+MARK="# managed by agent-tools"
+NODE_BINS=(pi playwright playwright-mcp lighthouse eslint prettier tsc tsx pnpm wrangler)
+PY_BINS=(bandit flake8 desloppify)
+PG_BINS=(psql pg_dump pg_restore)
+BREW_PACKAGES=(uv yq shellcheck sqlite libpq redis pandoc imagemagick htop)
+# Installed with brew only if the command does not exist yet
+BREW_COMMANDS=(node gh jq)
+# ffmpeg comes from apt because Homebrew's pulls in its own python3
+APT_PACKAGES=(
+  libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2
+  libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3
+  libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libx11-6 libxcb1
+  libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2
+  fontconfig fonts-liberation fonts-noto-color-emoji ffmpeg
+)
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# True if a command wrapper is absent or was written by us.
+owned() {
+  if [ ! -e "$1" ] && [ ! -L "$1" ]; then return 0; fi
+  [ -f "$1" ] && [ "$(sed -n 2p "$1" | tr -d '\0')" = "$MARK" ]
+}
+
+# wrap NAME COMMAND: write ~/.local/bin/NAME
+wrap() {
+  if ! owned "$BIN/$1"; then echo "skip $1: $BIN/$1 already exists and is not ours"; return; fi
+  printf '#!/bin/sh\n%s\n%s\n' "$MARK" "$2" > "$BIN/$1"
+  chmod +x "$BIN/$1"
+}
+
+system_deps() {
+  [ "$(id -u)" -eq 0 ] || die "run with sudo: sudo $0 system-deps"
+  command -v apt-get >/dev/null || die "only Debian/Ubuntu (apt) is supported"
+  log "Installing browser libraries, fonts and ffmpeg"
+  apt-get update -q
+  local names=() pkg
+  for pkg in "${APT_PACKAGES[@]}"; do
+    # releases before the 64-bit time_t transition have the names without t64
+    apt-cache show "$pkg" >/dev/null 2>&1 || pkg="${pkg%t64}"
+    names+=("$pkg")
+  done
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${names[@]}"
+}
+
+install_tools() {
+  local src missing=() p b env chrome
+  src="${AGENT_TOOLS_SRC:-$(chezmoi source-path)/agent-tools}"
+  [ -f "$src/package-lock.json" ] || die "no package lists in $src; update the dotfiles first"
+  command -v brew >/dev/null || die "Homebrew is required; run install-dotfiles first"
+  mkdir -p "$DATA/node" "$BIN"
+
+  log "Homebrew tools"
+  export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1
+  for p in "${BREW_PACKAGES[@]}"; do brew list --formula "$p" >/dev/null 2>&1 || missing+=("$p"); done
+  for p in "${BREW_COMMANDS[@]}"; do command -v "$p" >/dev/null || missing+=("$p"); done
+  [ "${#missing[@]}" -eq 0 ] || brew install "${missing[@]}"
+  for b in "${PG_BINS[@]}"; do wrap "$b" "exec \"$(brew --prefix libpq)/bin/$b\" \"\$@\""; done
+
+  log "Node tools"
+  if cmp -s "$src/package-lock.json" "$DATA/node/.installed-lock"; then
+    echo "unchanged"
+  else
+    cp "$src/package.json" "$src/package-lock.json" "$DATA/node/"
+    (cd "$DATA/node" && npm ci --ignore-scripts --no-audit --no-fund)
+    cp "$src/package-lock.json" "$DATA/node/.installed-lock"
+  fi
+  for b in "${NODE_BINS[@]}"; do wrap "$b" "exec \"$DATA/node/node_modules/.bin/$b\" \"\$@\""; done
+
+  log "Python tools"
+  for env in python azure; do
+    [ -x "$DATA/$env/bin/python" ] || uv venv --python 3.13 "$DATA/$env"
+  done
+  uv pip sync --python "$DATA/python/bin/python" "$src/requirements.lock"
+  uv pip sync --python "$DATA/azure/bin/python" "$src/azure.lock"
+  wrap hcpy "exec \"$DATA/python/bin/python\" \"\$@\""
+  for b in "${PY_BINS[@]}"; do wrap "$b" "exec \"$DATA/python/bin/$b\" \"\$@\""; done
+  wrap az "AZ_INSTALLER=PIP exec \"$DATA/azure/bin/python\" -m azure.cli \"\$@\""
+
+  log "Chromium"
+  PLAYWRIGHT_SKIP_BROWSER_GC=1 "$DATA/node/node_modules/.bin/playwright" install chromium
+  chrome="$(cd "$DATA/node" && node -p "require('playwright').chromium.executablePath()")"
+  wrap chromium "exec \"$chrome\" \"\$@\""
+
+  log "Agent config"
+  # .chezmoiignore leaves CLAUDE.md out until this marker exists
+  if [ ! -e "$DATA/.installed" ]; then
+    if [ -f "$HOME/.claude/CLAUDE.md" ] && [ ! -L "$HOME/.claude/CLAUDE.md" ]; then
+      cp -p "$HOME/.claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md.before-agent-tools"
+      echo "kept your previous file as ~/.claude/CLAUDE.md.before-agent-tools"
+    fi
+    touch "$DATA/.installed"
+  fi
+  chezmoi apply "$HOME/.claude" "$HOME/.pi"
+  if ! command -v claude >/dev/null; then
+    echo "Claude Code is not installed; run this again afterwards to add the Playwright MCP server"
+  elif claude mcp get playwright >/dev/null 2>&1; then
+    echo "playwright MCP already configured"
+  else
+    claude mcp add --scope user playwright -- "$BIN/playwright-mcp" --headless --isolated --executable-path "$BIN/chromium"
+  fi
+
+  doctor
+}
+
+run_check() { # run_check FILE NAME COMMAND...
+  local file="$1" name="$2" out
+  shift 2
+  if out="$(timeout 60 "$@" 2>&1)"; then
+    printf 'ok    %s\n' "$name"
+  else
+    printf 'FAIL  %s: %s\n' "$name" "$(printf '%s' "$out" | sed '/^[[:space:]]*$/d' | tail -1 | cut -c1-160)"
+  fi > "$file"
+}
+
+# check NAME COMMAND...: up to 8 at once; results are printed in order at the end
+checks=0
+check() {
+  while [ "$(jobs -rp | wc -l)" -ge 8 ]; do wait -n || true; done
+  checks=$((checks + 1))
+  run_check "$tmp/$(printf %03d "$checks").out" "$@" &
+}
+
+# Runs every tool rather than only checking that it exists.
+doctor() {
+  local c
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "${tmp:?}"' EXIT
+  log "Checking every tool"
+  for c in gh rg fd fzf bat jq uv yq shellcheck sqlite3 psql pg_dump redis-cli \
+    pandoc magick htop pi playwright playwright-mcp lighthouse eslint prettier tsc tsx pnpm \
+    wrangler az bandit flake8; do
+    check "$c" "$c" --version
+  done
+  check tmux tmux -V
+  check desloppify desloppify --help
+  check ffmpeg ffmpeg -version
+  if command -v opencode >/dev/null; then check opencode opencode --version; fi
+  check "python packages" hcpy -c 'import requests,httpx,aiohttp,bs4,lxml,pandas,numpy,matplotlib,seaborn,openpyxl,xlsxwriter,xlrd,docx,pptx,markdown,jinja2,PIL,reportlab,fpdf,pymupdf,img2pdf,yaml,dotenv,rich,click,tqdm,pytest,pytest_asyncio,tree_sitter,tree_sitter_language_pack,fastapi,uvicorn,playwright'
+  check "html to pdf" hcpy -c 'import sys,weasyprint,cairosvg; weasyprint.HTML(string="<h1>ok</h1>").write_pdf(sys.argv[1])' "$tmp/a.pdf"
+  check "browser screenshot" hcpy -c '
+import sys
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=sys.argv[1]); g = b.new_page()
+    g.set_content("<h1>ok</h1>"); g.screenshot(path=sys.argv[2]); b.close()' "$BIN/chromium" "$tmp/a.png"
+  if command -v claude >/dev/null; then
+    check claude claude --version
+    check "playwright MCP configured" claude mcp get playwright
+  fi
+  check "global CLAUDE.md" chezmoi verify "$HOME/.claude/CLAUDE.md" "$HOME/.pi/agent/AGENTS.md"
+  wait
+  cat "$tmp"/*.out
+  if grep -q '^FAIL' "$tmp"/*.out; then
+    echo "Some checks failed. If they are browser, PDF or ffmpeg: sudo $BIN/agent-tools system-deps"
+    exit 1
+  fi
+  echo "All checks passed."
+}
+
+uninstall() {
+  local b
+  if command -v claude >/dev/null && [[ "$(claude mcp get playwright 2>/dev/null || true)" == *"$BIN/playwright-mcp"* ]]; then
+    claude mcp remove --scope user playwright
+  fi
+  for b in "${NODE_BINS[@]}" "${PY_BINS[@]}" "${PG_BINS[@]}" hcpy az chromium; do
+    if owned "$BIN/$b"; then rm -f "${BIN:?}/${b:?}"; fi
+  done
+  if [ -e "$DATA/.installed" ]; then
+    rm -f "${HOME:?}/.claude/CLAUDE.md" "${HOME:?}/.pi/agent/AGENTS.md"
+  fi
+  rm -rf "${HOME:?}/.local/share/agent-tools"
+  echo "Removed. To drop the Homebrew packages too: brew uninstall ${BREW_PACKAGES[*]}"
+}
+
+export PATH="$BIN:/home/linuxbrew/.linuxbrew/bin:$PATH"
+case "${1:-}" in
+  install) install_tools ;;
+  doctor) doctor ;;
+  uninstall) uninstall ;;
+  system-deps) system_deps ;;
+  -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "usage: agent-tools install|doctor|uninstall|system-deps" >&2; exit 2 ;;
+esac

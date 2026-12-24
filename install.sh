@@ -33,7 +33,7 @@ main() {
 usage: install.sh [--server] [--branch REF] [options]
 
   (default)     CLI tools and dotfiles for the current user
-                options: --no-chsh --no-nvim --no-system --force
+                options: --no-chsh --no-nvim --no-system --force --agent-tools
   --server      full Debian/Ubuntu server setup, through sudo
                 options: see install.sh --server --help
 USAGE

@@ -1,0 +1,45 @@
+# http / scraping
+requests
+httpx
+aiohttp
+beautifulsoup4
+lxml
+# data / charts
+pandas
+numpy
+matplotlib
+seaborn
+# documents
+openpyxl
+xlsxwriter
+xlrd
+python-docx
+python-pptx
+markdown
+jinja2
+# pdf / images
+pillow
+reportlab
+weasyprint
+cairosvg
+fpdf2
+pymupdf
+img2pdf
+# config / cli
+pyyaml
+python-dotenv
+rich
+click
+tqdm
+# testing / quality
+pytest
+pytest-asyncio
+flake8
+bandit
+desloppify
+tree-sitter
+tree-sitter-language-pack
+# web / browser
+fastapi
+uvicorn
+playwright==1.66.1

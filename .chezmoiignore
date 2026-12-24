@@ -1,9 +1,15 @@
 README.md
 CLAUDE.md
 INDEX.md
+agent-tools
 LICENSE
 install.sh
 secrets
+{{- if not (stat (joinPath .chezmoi.homeDir ".local/share/agent-tools/.installed")) }}
+# Global agent instructions describe the agent-tools: only where those are installed
+.claude
+.pi
+{{- end }}
 {{- $osid := "" }}
 {{- if hasKey .chezmoi "osRelease" }}{{ $osid = .chezmoi.osRelease.id }}{{ end }}
 {{- if eq $osid "omarchy" }}
