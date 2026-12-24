@@ -120,17 +120,22 @@ set-hook -g pane-title-changed "if -F '#{==:#{pane_title},tmux-nested}' { run -C
 set-hook -g window-pane-changed "if -F '#{window_active}' { run -C '#{@nested_sync}' }"
 set-hook -g session-window-changed "run -C '#{@nested_sync}'"
 
-bind -T root F12 {
+# Only the outer tmux switches: F12 is never forwarded, so the inner one cannot
+# lock itself (and, with F12 again, both levels) out. prefix F12 does the same.
+set -g @keys_to_remote {
   if -F '#{pane_in_mode}' 'send-keys -X cancel'
   if -F '#{@nested}' {} { set -p @nested 2 }
   run -C '#{@keys_remote}'
 }
+bind -T root F12 { run -C '#{@keys_to_remote}' }
+bind F12 { run -C '#{@keys_to_remote}' }
 bind -T off F12 {
   if -F '#{==:#{@nested},2}' { set -pu @nested }
   run -C '#{@keys_local}'
 }
-# prefix F12: send F12 to the inner tmux (when that one has a nested tmux itself)
-bind F12 send-keys F12
+# A client that attaches gets the keys: the switched-off state lives in session
+# options, so without this a remote left switched off (ssh dropped) stays deaf to the prefix
+set-hook -g client-attached "run -C '#{@nested_sync}'"
 
 # Tar Dark palette (tar-brandkit design system)
 #   bg transparent (terminal #070809)  surface #121315  rule #26272a  muted #9a958a  text #d8d0bf  ink #f3f0e8
