@@ -72,3 +72,8 @@ The key can't be recovered if it is lost, so keep a copy in a password manager.
 Omarchy keeps its own Neovim setup, starship prompt and tmux plugins. Bash stays
 the login shell and starts zsh in interactive terminals; to turn that off, run
 `touch ~/.config/no-zsh`.
+
+## License
+
+[MIT](LICENSE). `dot_config/nvim/` is based on the LazyVim starter and keeps its
+[Apache 2.0 license](dot_config/nvim/LICENSE).

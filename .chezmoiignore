@@ -1,6 +1,7 @@
 README.md
 CLAUDE.md
 INDEX.md
+LICENSE
 install.sh
 secrets
 {{- $osid := "" }}
