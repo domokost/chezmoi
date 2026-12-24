@@ -1,0 +1,9 @@
+[Unit]
+Description=Sync the shared agent memory with its git remote
+ConditionPathExists=%h/workspace/agent-memory/sync.sh
+
+[Service]
+Type=oneshot
+ExecStart=%h/workspace/agent-memory/sync.sh
+Environment=GIT_TERMINAL_PROMPT=0
+TimeoutStartSec=5min

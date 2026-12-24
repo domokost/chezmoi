@@ -1,0 +1,13 @@
+{{- if and (eq .chezmoi.os "linux") (stat (joinPath .chezmoi.homeDir "workspace/agent-memory")) -}}
+#!/bin/sh
+# Enables the timer; runs again when a unit changes.
+# service {{ include "dot_config/systemd/user/agent-memory-sync.service" | sha256sum }}
+# timer {{ include "dot_config/systemd/user/agent-memory-sync.timer" | sha256sum }}
+if ! systemctl --user show-environment >/dev/null 2>&1; then
+  echo "No systemd user session: enable agent-memory-sync.timer by hand" >&2
+  exit 0
+fi
+systemctl --user daemon-reload
+systemctl --user enable agent-memory-sync.timer
+systemctl --user restart agent-memory-sync.timer
+{{ end -}}

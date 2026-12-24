@@ -10,6 +10,10 @@ secrets
 .claude
 .pi
 {{- end }}
+{{- if not (stat (joinPath .chezmoi.homeDir "workspace/agent-memory")) }}
+# Memory sync timer: only where the private agent-memory repo is cloned
+.config/systemd
+{{- end }}
 {{- $osid := "" }}
 {{- if hasKey .chezmoi "osRelease" }}{{ $osid = .chezmoi.osRelease.id }}{{ end }}
 {{- if eq $osid "omarchy" }}
