@@ -120,19 +120,33 @@ set-hook -g pane-title-changed "if -F '#{==:#{pane_title},tmux-nested}' { run -C
 set-hook -g window-pane-changed "if -F '#{window_active}' { run -C '#{@nested_sync}' }"
 set-hook -g session-window-changed "run -C '#{@nested_sync}'"
 
-# Only the outer tmux switches: F12 is never forwarded, so the inner one cannot
-# lock itself (and, with F12 again, both levels) out. prefix F12 does the same.
+# Only the outer tmux switches, so the inner one cannot lock itself (and, with
+# F12 again, both levels) out. prefix F12 does the same as F12.
 set -g @keys_to_remote {
   if -F '#{pane_in_mode}' 'send-keys -X cancel'
   if -F '#{@nested}' {} { set -p @nested 2 }
   run -C '#{@keys_remote}'
 }
-bind -T root F12 { run -C '#{@keys_to_remote}' }
-bind F12 { run -C '#{@keys_to_remote}' }
-bind -T off F12 {
+set -g @keys_to_local {
   if -F '#{==:#{@nested},2}' { set -pu @nested }
   run -C '#{@keys_local}'
 }
+bind -T root F12 { run -C '#{@keys_to_remote}' }
+# A tmux inside another tmux (its terminal is tmux/screen) ignores prefix F12:
+# that is the outer one closing the prefix it forwarded (see off_prefix below).
+bind F12 {
+  if -F '#{||:#{m:tmux*,#{client_termname}},#{m:screen*,#{client_termname}}}' {} {
+    run -C '#{@keys_to_remote}'
+  }
+}
+bind -T off F12 { run -C '#{@keys_to_local}' }
+# In remote mode C-b (the prefix on the remote) goes to the inner tmux, and the
+# off_prefix table remembers it for one key. C-b F12 then switches back here and
+# sends F12 on, so the inner tmux is not left waiting for a command key. Any
+# other key goes on to the inner tmux (send-keys alone sends the key pressed).
+bind -T off C-b { send-keys C-b ; switch-client -T off_prefix }
+bind -T off_prefix F12 { send-keys F12 ; run -C '#{@keys_to_local}' }
+bind -T off_prefix Any send-keys
 # A client that attaches gets the keys: the switched-off state lives in session
 # options, so without this a remote left switched off (ssh dropped) stays deaf to the prefix
 set-hook -g client-attached "run -C '#{@nested_sync}'"
