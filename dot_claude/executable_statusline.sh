@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code status line, Tar Dark theme (matches starship.toml and tmux.conf):
-#   ▼ dir │ branch*+? │ worktree │ ━━━━━━━━━━ 45k/200k 22% │ 5h 15% 3h15m │ 7d 22% 2d13h
+#   ▼ dir │ branch*+? │ worktree │ model │ ━━━━━━━━━━ 45k/200k 22% │ 5h 15% 3h15m │ 7d 22% 2d13h
 # The 5h/7d subscription limits (used, time to reset) come with the first reply.
 # Claude Code sends the session as JSON on stdin; wired up in settings.json.
 
@@ -11,9 +11,10 @@ bold=$'\033[1m' reset=$'\033[0m'
 sep=" ${rule}│ "
 
 # Unit separator, not tab: read would collapse empty fields
-IFS=$'\x1f' read -r dir used size h5 h5_reset d7 d7_reset < <(jq -r '
+IFS=$'\x1f' read -r dir model used size h5 h5_reset d7 d7_reset < <(jq -r '
   .context_window as $c | ($c.current_usage // {}) as $u
   | [ (.workspace.current_dir // .cwd // ""),
+      (.model.display_name // .model.id // ""),
       (($u.input_tokens // 0) + ($u.cache_creation_input_tokens // 0) + ($u.cache_read_input_tokens // 0)),
       ($c.context_window_size // 0),
       (.rate_limits.five_hour, .rate_limits.seven_day
@@ -63,6 +64,9 @@ set_level() {
   (($1 >= 70)) && level=$warning
   (($1 >= 90)) && level=$danger
 }
+
+# Without a suffix like " (1M context)": the size is shown next to it
+[[ $model ]] && out+="${sep}${text}${model%% (*}"
 
 if ((size > 0)); then
   # Not .used_percentage: it does not match the token counts shown next to it
