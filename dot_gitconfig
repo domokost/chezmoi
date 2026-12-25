@@ -10,3 +10,6 @@
 [credential "https://gist.github.com"]
 	helper = 
 	helper = !gh auth git-credential
+# Commit signing: this file only exists on machines with a signing key
+[include]
+	path = ~/.config/git/signing

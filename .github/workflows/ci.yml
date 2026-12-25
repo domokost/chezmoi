@@ -44,3 +44,4 @@ jobs:
           test -f "$RUNNER_TEMP/home/.zshrc"
           test ! -e "$RUNNER_TEMP/home/.config/secrets/env.sh"
           test ! -e "$RUNNER_TEMP/home/.ssh/config.d/tar"
+          test ! -e "$RUNNER_TEMP/home/.config/git/signing"

@@ -81,6 +81,19 @@ age-keygen -y ~/.config/sops/age/keys.txt          # must match the key in .sops
 chezmoi apply
 ```
 
+## Commit signing
+
+Commits are signed with SSH on machines that have a signing key; others skip it.
+Each machine has its own key, which is never stored in this repo:
+
+```sh
+ssh-keygen -t ed25519 -f ~/.ssh/github-signing-27 -C "you@example.com signing $(hostname)"
+chezmoi apply ~/.gitconfig ~/.config/git
+```
+
+Add the `.pub` file to GitHub as a **signing key**, and to
+`dot_config/git/allowed_signers` so that `git log --show-signature` accepts it.
+
 ## Agent tools
 
 An optional toolset for coding agents such as Claude Code, about 1 GB plus a
