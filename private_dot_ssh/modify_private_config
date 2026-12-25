@@ -1,0 +1,10 @@
+#!/bin/sh
+# Gets the current ~/.ssh/config on stdin. Puts the Include for config.d first
+# (it must come before any Host block) and keeps everything else as it is.
+current="$(cat; printf x)"
+current="${current%x}"
+if ! printf '%s' "$current" | grep -qxF 'Include config.d/*'; then
+  printf 'Include config.d/*\n'
+  [ -z "$current" ] || printf '\n'
+fi
+printf '%s' "$current"

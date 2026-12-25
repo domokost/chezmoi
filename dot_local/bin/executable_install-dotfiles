@@ -118,7 +118,7 @@ backup_local_changes() {
     rel="${line:3}"
     [ -f "$HOME/$rel" ] || continue
     # generated from the encrypted source: no plaintext copies of old secrets
-    [[ "$rel" != .config/secrets/* ]] || continue
+    [[ "$rel" != .config/secrets/* && "$rel" != .ssh/config.d/* ]] || continue
     mkdir -p "$dir/$(dirname "$rel")"
     cp -p "$HOME/$rel" "$dir/$rel"
     n=$((n + 1))

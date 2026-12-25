@@ -56,7 +56,12 @@ without the key skip this step.
 ```sh
 dotfiles-secrets edit      # edit, re-encrypt and apply
 dotfiles-secrets status    # list variable names, without values
+dotfiles-secrets edit ssh  # the same for the SSH hosts
 ```
+
+SSH host entries are in `secrets/ssh.sops.yaml` and go to `~/.ssh/config.d/tar`.
+`~/.ssh/config` only gets an `Include` line; its other contents are kept. Private
+SSH keys are not in this repo: create one on each machine.
 
 To enable secrets on another machine, copy the key there and apply:
 

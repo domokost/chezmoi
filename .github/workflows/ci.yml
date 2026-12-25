@@ -43,3 +43,4 @@ jobs:
           HOME="$RUNNER_TEMP/home" chezmoi apply --source "$PWD" --destination "$RUNNER_TEMP/home" --exclude externals
           test -f "$RUNNER_TEMP/home/.zshrc"
           test ! -e "$RUNNER_TEMP/home/.config/secrets/env.sh"
+          test ! -e "$RUNNER_TEMP/home/.ssh/config.d/tar"
