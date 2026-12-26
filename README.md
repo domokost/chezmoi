@@ -134,7 +134,9 @@ for zsh widgets are in `~/.config/zsh/keys.zsh`.
 
 ## Omarchy
 
-Omarchy keeps its own Neovim setup, starship prompt and tmux plugins. Bash stays
+Omarchy uses the same shell, prompt, tmux, Neovim and git setup as the other
+machines. On top of that come its desktop settings (Hyprland, bar, Tar Dark theme),
+and Neovim follows the active Omarchy theme. Bash stays
 the login shell and starts zsh in interactive terminals; to turn that off, run
 `touch ~/.config/no-zsh`.
 

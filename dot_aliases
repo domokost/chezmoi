@@ -9,7 +9,58 @@ then
     alias la='eza -A --color --icons=always'
     alias l='eza -F --color --icons=always'
     alias ls='eza --color --icons=always'
+    alias lsa='eza -lah --group-directories-first --icons=auto'
+    alias lt='eza --tree --level=2 --long --icons --git'
+    alias lta='lt -a'
 fi
+
+# directories
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ....='cd ../../..'
+
+# find a file with a preview; eff opens it in the editor
+if command -v fzf &> /dev/null && command -v bat &> /dev/null
+then
+    alias ff="fzf --preview 'bat --style=numbers --color=always {}'"
+    # EDITOR may hold arguments: eval splits it in both bash and zsh
+    eff() {
+        local file
+        file=$(fzf --preview 'bat --style=numbers --color=always {}') && [ -n "$file" ] && eval "${EDITOR:-nvim} \"\$file\""
+    }
+fi
+
+# open a file or URL with the desktop's default app
+if command -v xdg-open &> /dev/null
+then
+    open() { (xdg-open "$@" >/dev/null 2>&1 &) }
+fi
+
+# nvim: the current folder without arguments
+n() { if [ "$#" -eq 0 ]; then command nvim .; else command nvim "$@"; fi; }
+
+# git
+alias g='git'
+alias gcm='git commit -m'
+alias gcam='git commit -a -m'
+alias gcad='git commit -a --amend'
+
+# coding agents
+if command -v opencode &> /dev/null
+then
+    alias c='opencode --auto'
+fi
+if command -v claude &> /dev/null
+then
+    alias cx='printf "\033[2J\033[3J\033[H" && claude --permission-mode auto'
+fi
+if command -v codex &> /dev/null
+then
+    alias cy='codex --approve-for-me'
+fi
+
+# docker
+alias d='docker'
 
 # docker-compose
 alias dcu='docker compose --compatibility up -d'

@@ -41,7 +41,7 @@ shopt -s cmdhist
 PROMPT_COMMAND='history -a'
 
 # for setting history length see HISTSIZE and HISTFILESIZE in bash(1)
-HISTSIZE={{ if $omarchy }}500000{{ else }}100000{{ end }}
+HISTSIZE=100000
 HISTFILESIZE=100000
 
 # Avoid duplicate entries

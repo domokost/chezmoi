@@ -82,18 +82,11 @@ bind -N "Last used window" Tab last-window        # move to last active window
 setw -g mode-keys vi
 bind -T copy-mode-vi v send -X begin-selection
 
-{{ if $omarchy -}}
-# GNU-Screen compatible prefix
-set -g prefix2 C-s
-bind -N "Send the second prefix to the program" C-j send-prefix
-
-{{ else -}}
 # Second prefix: C-Space (C-b still works). C-Space C-Space sends it on, e.g. to
 # Neovim's completion menu.
 set -g prefix2 C-Space
 bind -N "Send Ctrl+Space to the program" C-Space send-prefix -2
 
-{{ end -}}
 # Enable OSC 52 clipboard forwarding (e.g. remote Neovim yanks, Claude Code /copy)
 set -as terminal-features ",*:clipboard"
 
@@ -233,7 +226,6 @@ set -g @continuum-restore 'on'
 
 # Run all plugins' scripts
 run '~/.config/tmux/plugins/tpm/tpm'
-{{- if not $omarchy }}
 
 # Notes for the plugins' keys (without a command, bind only sets the note)
 bind -N "Install plugins" I
@@ -244,11 +236,12 @@ bind -N "Remove unused plugins" M-u
 bind -N "Reload the config" R
 bind -N "Copy the command line" y
 bind -N "Copy the current folder" Y
+{{- if not (or $omarchy $wsl) }}
 bind -N "Save all sessions" M-s
 bind -N "Restore saved sessions" M-r
+{{- end }}
 bind -T root -N "Go to the pane on the left (or Neovim split)" C-h
 bind -T root -N "Go to the pane below (or Neovim split)" C-j
 bind -T root -N "Go to the pane above (or Neovim split)" C-k
 bind -T root -N "Go to the pane on the right (or Neovim split)" C-l
 bind -T root -N "Go to the last used pane (or Neovim split)" 'C-\'
-{{- end }}

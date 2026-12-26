@@ -17,7 +17,7 @@ setopt hist_ignore_space
 setopt hist_ignore_all_dups
 setopt hist_find_no_dups
 
-# Omarchy glue (env, mise, aliases); only present on Omarchy
+# What only Omarchy needs (env, mise, its own commands); only present there
 [ -r ~/.config/zsh/omarchy.zsh ] && source ~/.config/zsh/omarchy.zsh
 
 if (( _agent_shell )); then
@@ -64,6 +64,10 @@ zinit light Aloxaf/fzf-tab
 # Tar Dark palette (copied from tar-brandkit/design-system/themes/zsh): ls/eza, fzf, autosuggestions,
 # line editor; tar_fast_highlight styles fast-syntax-highlighting once it has loaded
 export BAT_THEME=ansi
+if command -v bat >/dev/null; then # colour man pages
+  export MANROFFOPT="-c"
+  export MANPAGER="sh -c 'col -bx | bat -l man -p'"
+fi
 source ~/.config/zsh/tar-dark.zsh
 
 # Loaded after the first prompt (turbo) to keep startup fast

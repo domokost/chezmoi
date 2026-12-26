@@ -3,6 +3,31 @@
 	email = domokos@tar.io
 [init]
 	defaultBranch = main
+[alias]
+	co = checkout
+	br = branch
+	ci = commit
+	st = status
+[pull]
+	rebase = true
+[push]
+	autoSetupRemote = true
+[diff]
+	algorithm = histogram
+	colorMoved = plain
+	mnemonicPrefix = true
+[commit]
+	verbose = true
+[column]
+	ui = auto
+[branch]
+	sort = -committerdate
+[tag]
+	sort = -version:refname
+# record conflict resolutions and reuse them
+[rerere]
+	enabled = true
+	autoupdate = true
 # GitHub over https: use the gh login (same as `gh auth setup-git`)
 [credential "https://github.com"]
 	helper = 
