@@ -37,13 +37,5 @@ hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1.6
 -- 10-bit color.
 -- hl.monitor({ output = "DP-2", mode = "preferred", position = "auto", scale = 1, bitdepth = 10 })
 
--- Variable refresh rate (0 = off, 1 = always, 2 = fullscreen only).
--- hl.config({ misc = { vrr = 0 } })
-
--- Kept from your earlier monitors.lua, which is saved as monitors.lua.bak.1794372727.
-
-local omarchy_monitor_scale = 1.6
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = omarchy_monitor_scale })
-
-local omarchy_gdk_scale = 1.6
-hl.env("GDK_SCALE", tostring(omarchy_gdk_scale))
+-- Variable refresh rate (0 = off, 1 = always, 2 = fullscreen only, 3 = fullscreen games/video).
+-- hl.config({ misc = { vrr = 2 } })
