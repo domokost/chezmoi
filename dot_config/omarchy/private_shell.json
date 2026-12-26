@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "glassy",
+    "background": "opaque",
     "layout": {
       "center": [
         {
@@ -13,15 +13,34 @@
       "centerBegin": [
         {
           "id": "omarchy.indicators"
-        },
-        {
-          "hour24": true,
-          "id": "omarchy.elsewhen",
-          "units": "F",
-          "zones": "Budapest|Europe/Budapest"
         }
       ],
       "centerEnd": [
+        {
+          "cities": [
+            {
+              "name": "Budapest",
+              "zone": "Europe/Budapest"
+            },
+            {
+              "name": "Dubai",
+              "zone": "Asia/Dubai"
+            },
+            {
+              "name": "Tokyo",
+              "zone": "Asia/Tokyo"
+            },
+            {
+              "name": "Los Angeles",
+              "zone": "America/Los_Angeles"
+            },
+            {
+              "name": "New York",
+              "zone": "America/New_York"
+            }
+          ],
+          "id": "omarchy.elsewhen"
+        },
         {
           "id": "omarchy.weather"
         },
@@ -42,16 +61,16 @@
           "id": "omarchy.tray"
         },
         {
-          "id": "omarchy.keyboard-layout"
-        },
-        {
-          "id": "crmne.hyprmoncfg"
-        },
-        {
-          "id": "io.github.thisisgm.omapods"
+          "id": "isaact135.network-shares"
         },
         {
           "id": "omarchy.tailscale"
+        },
+        {
+          "id": "omarchy.camera"
+        },
+        {
+          "id": "omarchy.keyboard-layout"
         },
         {
           "id": "omarchy.agents"
@@ -60,10 +79,13 @@
           "id": "omarchy.bluetooth"
         },
         {
-          "id": "omarchy.network"
+          "id": "omarchy.mv7plus"
         },
         {
           "id": "omarchy.audio"
+        },
+        {
+          "id": "omarchy.network"
         },
         {
           "id": "omarchy.monitor"
@@ -76,24 +98,35 @@
     },
     "position": "top"
   },
+  "cloneSourceRestores": [
+    "io.github.l0adn9.omaface"
+  ],
+  "disabledPlugins": [
+    "omarchy.polkit",
+    "omarchy.lock"
+  ],
+  "dock": {
+    "background": "glassy",
+    "pinned": [
+      "folio",
+      "omarchy-browser",
+      "omarchy-terminal",
+      "omarchy-agent",
+      "omacalc",
+      "omawrite",
+      "cliamp",
+      "Game Vibes"
+    ],
+    "position": "bottom"
+  },
   "idle": {
     "lock": 300,
     "screensaver": 150
   },
   "plugins": [
     {
-      "id": "bobbynicholas.omaland"
-    },
-    {
       "id": "io.github.l0adn9.omaface"
     }
   ],
-  "version": 1,
-  "disabledPlugins": [
-    "omarchy.polkit",
-    "omarchy.lock"
-  ],
-  "cloneSourceRestores": [
-    "io.github.l0adn9.omaface"
-  ]
+  "version": 1
 }

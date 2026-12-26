@@ -1,5 +1,10 @@
 -- Change the default Omarchy look'n'feel.
 
+-- Opt another application in to Omarchy's standard transparency.
+-- Find its class with: hyprctl clients
+-- o.transparent_window("my-app")
+-- o.transparent_window("my-app", "0.9 0.85") -- Custom active/inactive opacity.
+
 -- https://wiki.hypr.land/Configuring/Basics/Variables/#general
 -- hl.config({
 --   general = {
@@ -48,34 +53,3 @@
 --     column_width = 0.97,
 --   },
 -- })
-
--- >>> omaland managed block >>>
--- Written by Omaland. Safe to hand-edit: Omaland re-reads this block
--- every time it opens, and only ever rewrites what's between the fences.
-hl.config({
-  decoration = {
-    rounding = 3,
-
-    glow = {
-      enabled = true,
-      range = 3,
-    },
-
-    shadow = {
-      enabled = false,
-    },
-  },
-
-  general = {
-    border_size = 1,
-    gaps_in = 3,
-    gaps_out = 3,
-    layout = "dwindle",
-  },
-})
--- <<< omaland managed block <<<
-
--- Opt another application in to Omarchy's standard transparency.
--- Find its class with: hyprctl clients
--- o.transparent_window("my-app")
--- o.transparent_window("my-app", "0.9 0.85") -- Custom active/inactive opacity.
