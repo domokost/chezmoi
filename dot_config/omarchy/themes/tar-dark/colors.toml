@@ -1,0 +1,32 @@
+# Tar Dark: same palette as the shell, tmux, starship and Neovim configs
+mode = "dark"
+
+accent = "#f06a44"
+selection = "#52271c"
+muted = "#9a958a"
+
+background = "#070809"
+dark_background = "#050607"
+darker_background = "#030404"
+lighter_background = "#1a1b1e"
+
+foreground = "#d8d0bf"
+dark_foreground = "#6c6f74"
+light_foreground = "#e6e0d4"
+bright_foreground = "#f3f0e8"
+
+red = "#f2839f"
+yellow = "#ddb052"
+orange = "#f06a44"
+green = "#83bf8e"
+cyan = "#7fc4c2"
+blue = "#8db9e2"
+magenta = "#ce9ad0"
+brown = "#a8763e"
+
+bright_red = "#f7a3b8"
+bright_yellow = "#e8c67c"
+bright_green = "#a3d1ab"
+bright_cyan = "#a0d5d3"
+bright_blue = "#aecdeb"
+bright_magenta = "#dcb6de"
