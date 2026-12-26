@@ -125,6 +125,13 @@ uv pip compile --upgrade --python-version 3.13 --generate-hashes --prerelease=al
 
 Keep `playwright` at the same version in `package.json` and `requirements.in`.
 
+## Key list
+
+`prefix ?` in tmux, or `Alt+/` at a zsh prompt, opens a floating window with all
+tmux and zsh keys. Type to search, Enter runs the selected key, Esc closes it.
+Give new tmux bindings a description with `bind -N "text" KEY ...`; descriptions
+for zsh widgets are in `~/.config/zsh/keys.zsh`.
+
 ## Omarchy
 
 Omarchy keeps its own Neovim setup, starship prompt and tmux plugins. Bash stays

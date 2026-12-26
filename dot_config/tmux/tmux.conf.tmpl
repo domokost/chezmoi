@@ -45,35 +45,39 @@ setw -g pane-base-index 1
 set -g renumber-windows on
 
 # splits and new windows keep the current directory
-bind | split-window -h -c "#{pane_current_path}"
-bind - split-window -v -c "#{pane_current_path}"
-bind c new-window -c "#{pane_current_path}"
-bind C-n new-window -c "#{pane_current_path}"
+bind -N "Split right" | split-window -h -c "#{pane_current_path}"
+bind -N "Split down" - split-window -v -c "#{pane_current_path}"
+bind -N "New window" c new-window -c "#{pane_current_path}"
+bind -N "New window" C-n new-window -c "#{pane_current_path}"
 
 # enable mouse support for switching panes/windows
 set -g mouse on
 
+# All tmux and zsh keys in a floating, searchable window (Alt+/ at a zsh prompt).
+# Give every new binding a note (-N): it is the text shown there.
+bind -N "Show all keys" ? run-shell -b '~/.local/bin/keys-popup tmux "#{client_name}" "#{pane_id}"'
+
 # Reload tmux configuration
-bind C-r source-file ~/.config/tmux/tmux.conf \; display "Config reloaded"
+bind -N "Reload the config" C-r source-file ~/.config/tmux/tmux.conf \; display "Config reloaded"
 
 # pane movement shortcuts (same as vim)
-bind h select-pane -L
-bind j select-pane -D
-bind k select-pane -U
-bind l select-pane -R
+bind -N "Go to the pane on the left" h select-pane -L
+bind -N "Go to the pane below" j select-pane -D
+bind -N "Go to the pane above" k select-pane -U
+bind -N "Go to the pane on the right" l select-pane -R
 
 # pane resize
-bind -r H resize-pane -L 5
-bind -r J resize-pane -D 5
-bind -r K resize-pane -U 5
-bind -r L resize-pane -R 5
+bind -N "Move the pane edge left" -r H resize-pane -L 5
+bind -N "Move the pane edge down" -r J resize-pane -D 5
+bind -N "Move the pane edge up" -r K resize-pane -U 5
+bind -N "Move the pane edge right" -r L resize-pane -R 5
 
 # window navigation
 unbind n
 unbind p
-bind -r C-h previous-window # select previous window
-bind -r C-l next-window     # select next window
-bind Tab last-window        # move to last active window
+bind -N "Previous window" -r C-h previous-window # select previous window
+bind -N "Next window" -r C-l next-window     # select next window
+bind -N "Last used window" Tab last-window        # move to last active window
 
 setw -g mode-keys vi
 bind -T copy-mode-vi v send -X begin-selection
@@ -81,20 +85,20 @@ bind -T copy-mode-vi v send -X begin-selection
 {{ if $omarchy -}}
 # GNU-Screen compatible prefix
 set -g prefix2 C-s
-bind C-j send-prefix
+bind -N "Send the second prefix to the program" C-j send-prefix
 
 {{ else -}}
 # Second prefix: C-Space (C-b still works). C-Space C-Space sends it on, e.g. to
 # Neovim's completion menu.
 set -g prefix2 C-Space
-bind C-Space send-prefix -2
+bind -N "Send Ctrl+Space to the program" C-Space send-prefix -2
 
 {{ end -}}
 # Enable OSC 52 clipboard forwarding (e.g. remote Neovim yanks, Claude Code /copy)
 set -as terminal-features ",*:clipboard"
 
 # Hide status bar on demand
-bind C-s if -F '#{s/off//:status}' 'set status off' 'set status on'
+bind -N "Show or hide the status bar" C-s if -F '#{s/off//:status}' 'set status off' 'set status on'
 
 # Nested tmux (ssh to a host that runs its own tmux). One of the two is active:
 #   @keys_remote  this tmux ignores all keys but F12, status bar dimmed (@remote)
@@ -137,10 +141,10 @@ set -g @keys_to_local {
   if -F '#{==:#{@nested},2}' { set -pu @nested }
   run -C '#{@keys_local}'
 }
-bind -T root F12 { run -C '#{@keys_to_remote}' }
+bind -N "Send all keys to the nested tmux, or take them back" -T root F12 { run -C '#{@keys_to_remote}' }
 # A tmux inside another tmux (its terminal is tmux/screen) ignores prefix F12:
 # that is the outer one closing the prefix it forwarded (see off_prefix below).
-bind F12 {
+bind -N "Send all keys to the nested tmux" F12 {
   if -F '#{||:#{m:tmux*,#{client_termname}},#{m:screen*,#{client_termname}}}' {} {
     run -C '#{@keys_to_remote}'
   }
@@ -208,6 +212,8 @@ set -g clock-mode-colour "#f06a44"
 set -g @plugin 'tmux-plugins/tpm'
 set -g @plugin 'tmux-plugins/tmux-sensible'
 set -g @plugin 'christoomey/vim-tmux-navigator'
+# keep prefix C-l for the next window (the plugin would make it clear the screen)
+set -g @vim_navigator_prefix_mapping_clear_screen ''
 set -g @plugin 'tmux-plugins/tmux-yank'
 
 {{- if not (or $omarchy $wsl) }}
@@ -227,3 +233,22 @@ set -g @continuum-restore 'on'
 
 # Run all plugins' scripts
 run '~/.config/tmux/plugins/tpm/tpm'
+{{- if not $omarchy }}
+
+# Notes for the plugins' keys (without a command, bind only sets the note)
+bind -N "Install plugins" I
+bind -N "Previous window" C-p
+bind -N "Last used window" b
+bind -N "Update plugins" U
+bind -N "Remove unused plugins" M-u
+bind -N "Reload the config" R
+bind -N "Copy the command line" y
+bind -N "Copy the current folder" Y
+bind -N "Save all sessions" M-s
+bind -N "Restore saved sessions" M-r
+bind -T root -N "Go to the pane on the left (or Neovim split)" C-h
+bind -T root -N "Go to the pane below (or Neovim split)" C-j
+bind -T root -N "Go to the pane above (or Neovim split)" C-k
+bind -T root -N "Go to the pane on the right (or Neovim split)" C-l
+bind -T root -N "Go to the last used pane (or Neovim split)" 'C-\'
+{{- end }}

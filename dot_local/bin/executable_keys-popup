@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Floating, searchable list of all tmux and zsh keys. Enter runs the selected one.
+#   keys-popup tmux CLIENT PANE   from tmux (prefix ?), tmux keys first
+#   keys-popup zsh                from the zsh widget (Alt+/), zsh keys first;
+#                                 prints the selected zsh key as hex bytes
+# tmux keys are read live. zsh keys come from a cache that ~/.config/zsh/keys.zsh
+# writes, as tmux cannot see into a running shell.
+set -uo pipefail
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/keys"
+tab=$'\t'
+
+# Rows are: kind, payload, payload, key, description
+tmux_rows() {
+  local prefix copy_table
+  prefix=$(tmux show-options -gv prefix)
+  copy_table=copy-mode
+  [[ $(tmux show-options -gwv mode-keys) == vi ]] && copy_table=copy-mode-vi
+  tmux list-keys -F "#{key_table}$tab#{key_string}$tab#{key_note}$tab#{key_command}" |
+    awk -F '\t' -v OFS='\t' -v prefix="$prefix" -v copy="$copy_table" '
+      function pretty(k) {
+        gsub(/C-/, "Ctrl+", k); gsub(/M-/, "Alt+", k); gsub(/S-/, "Shift+", k)
+        return k
+      }
+      $2 ~ /Mouse|Wheel|Click|Drag/ { next }
+      $1 == "prefix" { key = pretty(prefix) " " pretty($2); rank = 1 }
+      $1 == "root"   { key = pretty($2); rank = 2 }
+      $1 == copy     { key = pretty($2); rank = 3 }
+      $1 != "prefix" && $1 != "root" && $1 != copy { next }
+      {
+        text = $3
+        if (text == "") {
+          text = $4
+          for (i = 5; i <= NF; i++) text = text " " $i
+          if (rank == 3) {
+            if (match(text, /\([a-z ]+\)/)) text = substr(text, RSTART + 1, RLENGTH - 2)
+            sub(/^send-keys (-N [0-9]+ )?-F?X /, "", text)
+            sub(/ ["{].*/, "", text) # arguments
+            gsub(/-/, " ", text)
+          }
+        }
+        if (rank == 3) text = "copy mode: " text
+        print rank, "tmux", $1, $2, key, text
+      }' | sort -s -n -k1,1 | cut -f2-
+}
+
+# zsh keys that tmux handles itself never reach the shell when typed
+zsh_rows() {
+  [[ -r $cache ]] || return 0
+  local taken=""
+  if [[ -n ${TMUX:-} ]]; then
+    taken=$(
+      tmux list-keys -T root -F '#{key_string}'
+      tmux show-options -gv prefix
+      tmux show-options -gv prefix2
+    )
+  fi
+  TAKEN=$taken awk -F '\t' -v OFS='\t' '
+    BEGIN {
+      n = split(ENVIRON["TAKEN"], keys, "\n")
+      for (i = 1; i <= n; i++) {
+        k = keys[i]; gsub(/C-/, "Ctrl+", k); gsub(/M-/, "Alt+", k); taken[k] = 1
+      }
+    }
+    {
+      split($2, first, " ")
+      print "zsh", $1, "-", $2, $3 (first[1] in taken ? "  (typed key is taken by tmux)" : "")
+    }' "$cache"
+}
+
+pick() {
+  if [[ -z ${FZF_DEFAULT_OPTS:-} && -r ~/.config/zsh/tar-dark.zsh ]]; then
+    FZF_DEFAULT_OPTS=$(zsh -fc 'source ~/.config/zsh/tar-dark.zsh; print -r -- "$FZF_DEFAULT_OPTS"' 2>/dev/null)
+    export FZF_DEFAULT_OPTS
+  fi
+  {
+    if [[ $1 == zsh ]]; then
+      zsh_rows
+      [[ -n ${TMUX:-} ]] && tmux_rows
+    else
+      tmux_rows
+      zsh_rows
+    fi
+  } | awk -F '\t' -v OFS='\t' '{
+        color = $1 == "tmux" ? "\033[38;2;240;106;68m" : "\033[38;2;141;185;226m"
+        printf "%s\t%s\t%s\t%s%-4s\033[0m  \033[1m%-20s\033[0m  %s\n", $1, $2, $3, color, $1, $4, $5
+      }' |
+    fzf --ansi --delimiter='\t' --with-nth=4 --accept-nth=1,2,3 --layout=reverse \
+      --tiebreak=index --info=inline-right --prompt='keys> ' \
+      --header='Enter: run   Esc: close   type tmux or zsh to filter' "${@:2}"
+}
+
+run_tmux_key() { # CLIENT PANE TABLE KEY
+  local key=$4
+  [[ $key == *';' ]] && key="${key%;}\\;" # a bare ; would end the tmux command
+  case $3 in
+    prefix) tmux switch-client -c "$1" -T prefix ;;
+    copy-mode*) [[ $(tmux display-message -p -t "$2" '#{pane_in_mode}') == 0 ]] && tmux copy-mode -t "$2" ;;
+  esac
+  tmux send-keys -K -c "$1" -- "$key"
+}
+
+main() {
+  local mode=${1:-zsh} client=${2:-} pane=${3:-${TMUX_PANE:-}} out kind a b
+  if [[ $mode == --pick ]]; then # inside the popup
+    pick "$2" >"$3"
+    return 0
+  fi
+
+  if [[ -z ${TMUX:-} ]]; then
+    IFS=$tab read -r kind a b < <(pick "$mode" --height=70% --border=rounded)
+  else
+    [[ -n $client ]] || client=$(tmux display-message -p -t "$pane" '#{client_name}')
+    if ! command -v fzf >/dev/null; then
+      tmux display-message -c "$client" 'keys-popup: fzf is not installed'
+      return 0
+    fi
+    out=$(mktemp) || return 0
+    # shellcheck disable=SC2064 # expand now: out is local
+    trap "rm -f '$out'" EXIT
+    tmux display-popup -E -c "$client" -t "$pane" -w 80% -h 75% -b rounded \
+      -S 'fg=#26272a' -T ' Keys ' -e "FZF_DEFAULT_OPTS=${FZF_DEFAULT_OPTS:-}" \
+      "$0" --pick "$mode" "$out"
+    IFS=$tab read -r kind a b <"$out"
+  fi
+
+  case ${kind:-} in
+    tmux) run_tmux_key "$client" "$pane" "$a" "$b" ;;
+    zsh)
+      if [[ $mode == zsh ]]; then
+        printf '%s\n' "$a"
+      elif [[ $(tmux display-message -p -t "$pane" '#{pane_current_command}') == zsh ]]; then
+        # shellcheck disable=SC2086 # one argument per byte
+        tmux send-keys -t "$pane" -H $a
+      else
+        tmux display-message -c "$client" 'zsh keys only run at a zsh prompt'
+      fi
+      ;;
+  esac
+  return 0
+}
+
+main "$@"

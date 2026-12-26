@@ -69,7 +69,7 @@ source ~/.config/zsh/tar-dark.zsh
 # Loaded after the first prompt (turbo) to keep startup fast
 zinit wait lucid for \
   atload'_zsh_autosuggest_start; bindkey "^f" autosuggest-accept' zsh-users/zsh-autosuggestions \
-  atload'tar_fast_highlight' zdharma-continuum/fast-syntax-highlighting
+  atload'tar_fast_highlight; _keys_cache' zdharma-continuum/fast-syntax-highlighting
 
 # Custom alias definitions.
 if [ -f ~/.aliases ]; then
@@ -83,6 +83,9 @@ bindkey '^n' history-search-forward
 
 command -v fzf >/dev/null && eval "$(fzf --zsh)"
 command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
+
+# Alt+/ shows all zsh and tmux keys in a floating window
+source ~/.config/zsh/keys.zsh
 
 # Back at a local prompt after ssh to a nested tmux, however it was started or
 # ended: give the keys and status bar back to this tmux (see "Nested tmux" in tmux.conf)
