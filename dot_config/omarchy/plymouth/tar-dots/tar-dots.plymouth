@@ -1,0 +1,11 @@
+[Plymouth Theme]
+Name=Tar Dots
+Description=The dotted Tar mark on Tar Dark.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tar-dots
+ScriptFile=/usr/share/plymouth/themes/tar-dots/tar-dots.script
+ConsoleLogBackgroundColor=0x070809
+MonospaceFont=Cantarell 11
+Font=Cantarell 11
