@@ -36,6 +36,7 @@ secrets
 {{- else }}
 # Omarchy-only glue
 .config/zsh/omarchy.zsh
+.config/git/config
 .config/hypr
 .config/mise
 .config/omarchy
