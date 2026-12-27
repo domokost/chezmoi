@@ -1,6 +1,7 @@
+{{- $omarchy := eq (dig "osRelease" "id" "" .chezmoi) "omarchy" -}}
 # Tools on this machine
 
-Ubuntu, no passwordless `sudo`: ask the user to run root commands. These tools are installed by `agent-tools`, from the chezmoi dotfiles repo. This file is managed there too: edit `dot_claude/CLAUDE.md` in that repo, never the copy in `~/.claude` (the repo is public). If a tool misbehaves, run `agent-tools doctor`.
+{{ if $omarchy }}Omarchy (Arch Linux, Hyprland). For anything about the desktop, installing software or root commands, follow the `omarchy` skill; install packages from the Omarchy/Arch repos, never Homebrew. These tools are installed by `agent-tools`, from the chezmoi dotfiles repo. This file is managed there too: edit `.chezmoitemplates/agent-instructions.md` in that repo, never `~/.agents/AGENTS.md` or the links Omarchy makes to it (the repo is public).{{ else }}Ubuntu, no passwordless `sudo`: ask the user to run root commands. These tools are installed by `agent-tools`, from the chezmoi dotfiles repo. This file is managed there too: edit `.chezmoitemplates/agent-instructions.md` in that repo, never the copy in `~/.claude` (the repo is public).{{ end }} If a tool misbehaves, run `agent-tools doctor`.
 
 **A project's own tools come first** (`node_modules/.bin`, its venv, its lockfile's package manager). Use the global ones below for one-off work or when the project has none.
 
@@ -9,7 +10,8 @@ Ubuntu, no passwordless `sudo`: ask the user to run root commands. These tools a
 | Task | Use |
 |---|---|
 | Find text / files | `rg PATTERN`, `fd NAME` |
-| Read or edit JSON / YAML | `jq`, `yq` (Mike Farah's syntax) |
+{{ if $omarchy }}| Find or rewrite code by structure | `ast-grep run -p PATTERN -l LANG` |
+{{ end }}| Read or edit JSON / YAML | `jq`, `yq` (Mike Farah's syntax) |
 | One-off Python script | `hcpy script.py` |
 | Python needing another package | `uv run --no-project --with PKG python script.py` |
 | Run a TypeScript file | `tsx file.ts` |
@@ -40,14 +42,15 @@ After a UI change, open the page, look at a screenshot and check the console for
 
 - **Interactive:** the `playwright` MCP tools (Claude Code only). They run headless with a fresh profile, so there are no saved logins.
 - **One screenshot:** `chromium --headless --screenshot=/abs/out.png --window-size=1280,800 URL`
-- **Script:** `p.chromium.launch()` from `playwright.sync_api`, run with `hcpy`. Wait for the content you need before the screenshot; animated pages can otherwise come out blank.
-- **Audit:** `CHROME_PATH=~/.local/bin/chromium lighthouse URL --chrome-flags=--headless --output=json --output-path=/abs/report.json`
+- **Script:** {{ if $omarchy }}`p.chromium.launch(executable_path="/usr/bin/chromium")`{{ else }}`p.chromium.launch()`{{ end }} from `playwright.sync_api`, run with `hcpy`. Wait for the content you need before the screenshot; animated pages can otherwise come out blank.
+{{ if $omarchy }}- **Sites that need a login, or desktop apps:** the `omarchy-browser` and `omarchy-computer` skills.
+{{ end }}- **Audit:** `CHROME_PATH={{ if $omarchy }}/usr/bin/chromium{{ else }}~/.local/bin/chromium{{ end }} lighthouse URL --chrome-flags=--headless --output=json --output-path=/abs/report.json`
 
 ## Code quality
 
-- Shell: `shellcheck`. Run it on every shell script you write or change.
+- Shell: `shellcheck`{{ if $omarchy }}, `shfmt -d`{{ end }}. Run it on every shell script you write or change.
 - JS/TS: `eslint`, `prettier`, `tsc --noEmit`, using the project's config. Don't reformat files you weren't asked to touch.
-- Python: `flake8`, and `bandit -r PATH` for security issues.
+- Python: {{ if $omarchy }}`ruff check`, `pyright`{{ else }}`flake8`{{ end }}, and `bandit -r PATH` for security issues.
 - `desloppify scan --path .`, then `desloppify next`: a whole-codebase quality scan. It writes `.desloppify/` into the project, so run it only when asked.
 
 ## Cloud

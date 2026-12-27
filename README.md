@@ -101,9 +101,9 @@ Add the `.pub` file to GitHub as a **signing key**, and to
 ## Agent tools
 
 An optional toolset for coding agents such as Claude Code, about 1 GB plus a
-browser, for Debian/Ubuntu: Chromium with the Playwright MCP server, a Python with
+browser, for Debian/Ubuntu and Omarchy: Chromium with the Playwright MCP server, a Python with
 data, office and PDF packages (`hcpy`), linters, database clients, and the Azure
-and Cloudflare CLIs. It also installs my global [`CLAUDE.md`](dot_claude/CLAUDE.md),
+and Cloudflare CLIs. It also installs my global [`CLAUDE.md`](.chezmoitemplates/agent-instructions.md),
 which tells agents what is there, and my Claude Code settings and status line. The selection started from
 [HolyClaude](https://github.com/CoderLuii/HolyClaude).
 
@@ -118,6 +118,11 @@ agent-tools install                         # install or update
 agent-tools doctor                          # run every tool
 agent-tools uninstall
 ```
+
+On Omarchy the packages come from pacman instead of Homebrew, and `install` adds any
+that are missing, so `system-deps` is not needed first. Omarchy's own Chromium, pi, pnpm
+and tsc are used, the instructions go to `~/.agents/AGENTS.md` (which Omarchy links into
+every agent), and Claude Code also gets the TypeScript and Python language server plugins.
 
 To update the pinned versions, in `agent-tools/`:
 

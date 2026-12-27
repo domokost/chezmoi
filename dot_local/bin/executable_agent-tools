@@ -3,12 +3,14 @@
 # with data/office/PDF packages (hcpy), Chromium with the Playwright MCP server,
 # Azure and Cloudflare CLIs, the global CLAUDE.md that describes them, and the
 # Claude Code settings and status line.
-# Debian/Ubuntu with Homebrew. The selection started from CoderLuii/HolyClaude.
+# Debian/Ubuntu with Homebrew, or Omarchy with pacman (no Homebrew; its own
+# Chromium, pi, pnpm and tsc are used, not replaced). The selection started from CoderLuii/HolyClaude.
 #
 #   agent-tools install            install or update everything; no root, re-runnable
 #   agent-tools doctor             run every tool; exits 1 if one fails
-#   agent-tools uninstall          remove what install created (not brew/apt packages)
-#   sudo agent-tools system-deps   apt packages: browser libraries, fonts, ffmpeg
+#   agent-tools uninstall          remove what install created (not brew/apt/pacman packages)
+#   sudo agent-tools system-deps   apt packages: browser libraries, fonts, ffmpeg;
+#                                  on Omarchy every pacman package
 #
 # The pinned versions are in agent-tools/ in the dotfiles repo. Toolchains live in
 # ~/.local/share/agent-tools, wrappers in ~/.local/bin. Existing commands that
@@ -33,6 +35,26 @@ APT_PACKAGES=(
   libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2
   fontconfig fonts-liberation fonts-noto-color-emoji ffmpeg
 )
+# Omarchy: everything that comes from Homebrew, apt or a browser download elsewhere,
+# plus language servers for the Claude Code plugins below. valkey provides redis-cli.
+PACMAN_PACKAGES=(
+  uv go-yq jq shellcheck shfmt ast-grep ruff sqlite postgresql-libs valkey pandoc-cli
+  imagemagick ffmpeg htop github-cli ripgrep fd fzf bat tmux nodejs npm pnpm
+  typescript typescript-language-server pyright pi-coding-agent chromium pango
+  noto-fonts-emoji
+)
+CLAUDE_PLUGINS=(typescript-lsp pyright-lsp)
+
+omarchy=0
+CHROMIUM="$BIN/chromium"
+if [ -d /usr/share/omarchy ] && command -v pacman >/dev/null; then
+  omarchy=1
+  CHROMIUM=/usr/bin/chromium
+  # ~/.local/bin comes before /usr/bin, so wrappers for pi, pnpm, tsc, psql or
+  # chromium would hide the packaged ones
+  NODE_BINS=(playwright playwright-mcp lighthouse eslint prettier tsx wrangler)
+  PG_BINS=()
+fi
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -52,7 +74,12 @@ wrap() {
 
 system_deps() {
   [ "$(id -u)" -eq 0 ] || die "run with sudo: sudo $0 system-deps"
-  command -v apt-get >/dev/null || die "only Debian/Ubuntu (apt) is supported"
+  if [ "$omarchy" -eq 1 ]; then
+    log "Installing pacman packages"
+    pacman -S --needed --noconfirm -- "${PACMAN_PACKAGES[@]}"
+    return
+  fi
+  command -v apt-get >/dev/null || die "only Debian/Ubuntu (apt) and Omarchy (pacman) are supported"
   log "Installing browser libraries, fonts and ffmpeg"
   apt-get update -q
   local names=() pkg
@@ -64,19 +91,32 @@ system_deps() {
   DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${names[@]}"
 }
 
-install_tools() {
-  local src missing=() p b env chrome
-  src="${AGENT_TOOLS_SRC:-$(chezmoi source-path)/agent-tools}"
-  [ -f "$src/package-lock.json" ] || die "no package lists in $src; update the dotfiles first"
-  command -v brew >/dev/null || die "Homebrew is required; run install-dotfiles first"
-  mkdir -p "$DATA/node" "$BIN"
+install_pacman_packages() {
+  local p missing=()
+  log "Pacman packages"
+  for p in "${PACMAN_PACKAGES[@]}"; do pacman -T "$p" >/dev/null || missing+=("$p"); done
+  if [ "${#missing[@]}" -eq 0 ]; then echo "all present"; return; fi
+  echo "missing: ${missing[*]}"
+  omarchy-pkg-add "${missing[@]}" || die "could not install them; run: sudo $BIN/agent-tools system-deps"
+}
 
+install_brew_packages() {
+  local p b missing=()
+  command -v brew >/dev/null || die "Homebrew is required; run install-dotfiles first"
   log "Homebrew tools"
   export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1
   for p in "${BREW_PACKAGES[@]}"; do brew list --formula "$p" >/dev/null 2>&1 || missing+=("$p"); done
   for p in "${BREW_COMMANDS[@]}"; do command -v "$p" >/dev/null || missing+=("$p"); done
   [ "${#missing[@]}" -eq 0 ] || brew install "${missing[@]}"
   for b in "${PG_BINS[@]}"; do wrap "$b" "exec \"$(brew --prefix libpq)/bin/$b\" \"\$@\""; done
+}
+
+install_tools() {
+  local src p b env chrome files targets
+  src="${AGENT_TOOLS_SRC:-$(chezmoi source-path)/agent-tools}"
+  [ -f "$src/package-lock.json" ] || die "no package lists in $src; update the dotfiles first"
+  mkdir -p "$DATA/node" "$BIN"
+  if [ "$omarchy" -eq 1 ]; then install_pacman_packages; else install_brew_packages; fi
 
   log "Node tools"
   if cmp -s "$src/package-lock.json" "$DATA/node/.installed-lock"; then
@@ -98,29 +138,44 @@ install_tools() {
   for b in "${PY_BINS[@]}"; do wrap "$b" "exec \"$DATA/python/bin/$b\" \"\$@\""; done
   wrap az "AZ_INSTALLER=PIP exec \"$DATA/azure/bin/python\" -m azure.cli \"\$@\""
 
-  log "Chromium"
-  PLAYWRIGHT_SKIP_BROWSER_GC=1 "$DATA/node/node_modules/.bin/playwright" install chromium
-  chrome="$(cd "$DATA/node" && node -p "require('playwright').chromium.executablePath()")"
-  wrap chromium "exec \"$chrome\" \"\$@\""
+  if [ "$omarchy" -eq 0 ]; then
+    log "Chromium"
+    PLAYWRIGHT_SKIP_BROWSER_GC=1 "$DATA/node/node_modules/.bin/playwright" install chromium
+    chrome="$(cd "$DATA/node" && node -p "require('playwright').chromium.executablePath()")"
+    wrap chromium "exec \"$chrome\" \"\$@\""
+  fi
 
   log "Agent config"
-  # .chezmoiignore leaves ~/.claude and ~/.pi out until this marker exists
+  files=(.claude/CLAUDE.md .claude/settings.json .claude/statusline.sh)
+  targets=("$HOME/.claude" "$HOME/.pi")
+  if [ "$omarchy" -eq 1 ]; then
+    # Omarchy links every agent's global instructions to this one file
+    files[0]=.agents/AGENTS.md
+    targets=("$HOME/.claude" "$HOME/.agents/AGENTS.md")
+  fi
+  # .chezmoiignore leaves these out until this marker exists
   if [ ! -e "$DATA/.installed" ]; then
-    for p in CLAUDE.md settings.json statusline.sh; do
-      if [ -f "$HOME/.claude/$p" ] && [ ! -L "$HOME/.claude/$p" ]; then
-        cp -p "$HOME/.claude/$p" "$HOME/.claude/$p.before-agent-tools"
-        echo "kept your previous file as ~/.claude/$p.before-agent-tools"
+    for p in "${files[@]}"; do
+      if [ -f "$HOME/$p" ] && [ ! -L "$HOME/$p" ]; then
+        cp -p "$HOME/$p" "$HOME/$p.before-agent-tools"
+        echo "kept your previous file as ~/$p.before-agent-tools"
       fi
     done
     touch "$DATA/.installed"
   fi
-  chezmoi apply "$HOME/.claude" "$HOME/.pi"
+  chezmoi apply "${targets[@]}"
+  if [ "$omarchy" -eq 1 ]; then omarchy-agent-instructions; fi
   if ! command -v claude >/dev/null; then
     echo "Claude Code is not installed; run this again afterwards to add the Playwright MCP server"
   elif claude mcp get playwright >/dev/null 2>&1; then
     echo "playwright MCP already configured"
   else
-    claude mcp add --scope user playwright -- "$BIN/playwright-mcp" --headless --isolated --executable-path "$BIN/chromium"
+    claude mcp add --scope user playwright -- "$BIN/playwright-mcp" --headless --isolated --executable-path "$CHROMIUM"
+  fi
+  if [ "$omarchy" -eq 1 ] && command -v claude >/dev/null; then
+    for p in "${CLAUDE_PLUGINS[@]}"; do
+      claude plugin install "$p@claude-plugins-official" || echo "could not install the $p plugin"
+    done
   fi
 
   doctor
@@ -159,6 +214,9 @@ doctor() {
   check desloppify desloppify --help
   check ffmpeg ffmpeg -version
   if command -v opencode >/dev/null; then check opencode opencode --version; fi
+  if [ "$omarchy" -eq 1 ]; then
+    for c in shfmt ast-grep ruff pyright typescript-language-server chromium; do check "$c" "$c" --version; done
+  fi
   check "python packages" hcpy -c 'import requests,httpx,aiohttp,bs4,lxml,pandas,numpy,matplotlib,seaborn,openpyxl,xlsxwriter,xlrd,docx,pptx,markdown,jinja2,PIL,reportlab,fpdf,pymupdf,img2pdf,yaml,dotenv,rich,click,tqdm,pytest,pytest_asyncio,tree_sitter,tree_sitter_language_pack,fastapi,uvicorn,playwright'
   check "html to pdf" hcpy -c 'import sys,weasyprint,cairosvg; weasyprint.HTML(string="<h1>ok</h1>").write_pdf(sys.argv[1])' "$tmp/a.pdf"
   check "browser screenshot" hcpy -c '
@@ -166,12 +224,17 @@ import sys
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=sys.argv[1]); g = b.new_page()
-    g.set_content("<h1>ok</h1>"); g.screenshot(path=sys.argv[2]); b.close()' "$BIN/chromium" "$tmp/a.png"
+    g.set_content("<h1>ok</h1>"); g.screenshot(path=sys.argv[2]); b.close()' "$CHROMIUM" "$tmp/a.png"
   if command -v claude >/dev/null; then
     check claude claude --version
     check "playwright MCP configured" claude mcp get playwright
   fi
-  check "global CLAUDE.md" chezmoi verify "$HOME/.claude/CLAUDE.md" "$HOME/.pi/agent/AGENTS.md"
+  if [ "$omarchy" -eq 1 ]; then
+    check "global AGENTS.md" chezmoi verify "$HOME/.agents/AGENTS.md"
+    check "CLAUDE.md links to it" test "$HOME/.claude/CLAUDE.md" -ef "$HOME/.agents/AGENTS.md"
+  else
+    check "global CLAUDE.md" chezmoi verify "$HOME/.claude/CLAUDE.md" "$HOME/.pi/agent/AGENTS.md"
+  fi
   wait
   cat "$tmp"/*.out
   if grep -q '^FAIL' "$tmp"/*.out; then
@@ -190,13 +253,28 @@ uninstall() {
     if owned "$BIN/$b"; then rm -f "${BIN:?}/${b:?}"; fi
   done
   if [ -e "$DATA/.installed" ]; then
-    rm -f "${HOME:?}/.claude/CLAUDE.md" "${HOME:?}/.pi/agent/AGENTS.md"
+    if [ "$omarchy" -eq 0 ]; then
+      rm -f "${HOME:?}/.claude/CLAUDE.md" "${HOME:?}/.pi/agent/AGENTS.md"
+    elif [ -f "$HOME/.agents/AGENTS.md.before-agent-tools" ]; then
+      # Omarchy's links point here, so put the old file back rather than removing it
+      mv -f "$HOME/.agents/AGENTS.md.before-agent-tools" "$HOME/.agents/AGENTS.md"
+    else
+      : > "$HOME/.agents/AGENTS.md"
+    fi
   fi
   rm -rf "${HOME:?}/.local/share/agent-tools"
-  echo "Removed. To drop the Homebrew packages too: brew uninstall ${BREW_PACKAGES[*]}"
+  if [ "$omarchy" -eq 1 ]; then
+    echo "Removed. The pacman packages stay; drop ones you don't need with: omarchy pkg drop NAME"
+  else
+    echo "Removed. To drop the Homebrew packages too: brew uninstall ${BREW_PACKAGES[*]}"
+  fi
 }
 
-export PATH="$BIN:/home/linuxbrew/.linuxbrew/bin:$PATH"
+if [ "$omarchy" -eq 1 ]; then
+  export PATH="$BIN:$PATH"
+else
+  export PATH="$BIN:/home/linuxbrew/.linuxbrew/bin:$PATH"
+fi
 case "${1:-}" in
   install) install_tools ;;
   doctor) doctor ;;

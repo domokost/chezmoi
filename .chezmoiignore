@@ -9,6 +9,7 @@ secrets
 # Agent instructions and Claude Code settings: only where the agent-tools are installed
 .claude
 .pi
+.agents
 {{- end }}
 {{- if not (stat (joinPath .chezmoi.homeDir "workspace/agent-memory")) }}
 # Memory sync timer: only where the private agent-memory repo is cloned
@@ -17,11 +18,16 @@ secrets
 {{- $osid := "" }}
 {{- if hasKey .chezmoi "osRelease" }}{{ $osid = .chezmoi.osRelease.id }}{{ end }}
 {{- if eq $osid "omarchy" }}
+# Omarchy links ~/.claude/CLAUDE.md, ~/.pi/agent/AGENTS.md and the other agents' files to
+# ~/.agents/AGENTS.md, so only that one is managed there
+.claude/CLAUDE.md
+.pi
 # Omarchy adds its own Neovim theme plugins (theme.lua, all-themes.lua, ...), so the
 # lockfile differs there
 .config/nvim/lazy-lock.json
 {{- else }}
 # Omarchy-only glue
+.agents
 .config/zsh/omarchy.zsh
 .config/hypr
 .config/mise
