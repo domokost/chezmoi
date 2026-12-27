@@ -8,6 +8,7 @@ here=$(dirname "$(realpath "$0")")
 name=${1:-}
 themes=/usr/share/plymouth/themes
 conf=/etc/plymouth/plymouthd.conf
+hook=/etc/pacman.d/hooks/89-tar-splash.hook
 
 case $name in
   omarchy | tar-dots | tar-dots-paper | tar-dots-fill) ;;
@@ -33,5 +34,28 @@ fi
 
 cp -n "$conf" "$conf.before-tar"
 plymouth-set-default-theme "$name"
+
+# Every omarchy-settings upgrade copies its own plymouthd.conf over ours. Put the
+# theme back before the 90-* hooks build the boot images.
+if [[ $name == omarchy ]]; then
+  rm -f "$hook"
+else
+  install -d -m 755 "${hook%/*}"
+  cat >"$hook" <<EOF
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy-settings
+Target = omarchy-settings-dev
+Target = plymouth
+
+[Action]
+Description = Restoring the $name boot splash...
+When = PostTransaction
+Exec = /usr/bin/plymouth-set-default-theme $name
+EOF
+  chmod 644 "$hook"
+fi
 echo "Boot splash: $(plymouth-set-default-theme). Rebuilding the boot images..."
 omarchy-boot-rebuild
