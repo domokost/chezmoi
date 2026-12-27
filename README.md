@@ -63,6 +63,10 @@ SSH host entries are in `secrets/ssh.sops.yaml` and go to `~/.ssh/config.d/tar`.
 `~/.ssh/config` only gets an `Include` line; its other contents are kept. Private
 SSH keys are not in this repo: create one on each machine.
 
+Where `~/.ssh/domokos-tar-io-27` and its `.pub` exist, `chezmoi apply` (and `update`)
+links `~/.ssh/id_ed25519` and `id_ed25519.pub` to them. Existing files are kept as
+`id_ed25519.backup-<time>` and `id_ed25519.backup-<time>.pub`.
+
 To enable secrets on another machine, copy the key there and apply:
 
 ```sh

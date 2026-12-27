@@ -1,0 +1,33 @@
+{{- /* Makes ~/.ssh/id_ed25519 a link to domokos-tar-io-27 on machines that have that key.
+       Renders empty, so nothing runs, without the key or when both links are right. */ -}}
+{{- $ssh := joinPath .chezmoi.homeDir ".ssh" -}}
+{{- $key := "domokos-tar-io-27" -}}
+{{- if stat (joinPath $ssh $key) -}}
+{{-   $links := output "sh" "-c" "cd \"$1\" && for f in id_ed25519 id_ed25519.pub; do readlink \"$f\" || echo none; done" "sh" $ssh -}}
+{{-   if ne $links (printf "%s\n%s.pub\n" $key $key) -}}
+#!/bin/sh
+# An existing id_ed25519 is renamed to id_ed25519.backup-<time>, never overwritten.
+set -eu
+key={{ $key }}
+cd "$HOME/.ssh"
+if [ ! -f "$key.pub" ]; then
+  echo "~/.ssh/$key.pub is missing: id_ed25519 not linked" >&2
+  exit 0
+fi
+stamp="$(date +%Y%m%d-%H%M%S)"
+for ext in "" .pub; do
+  link="id_ed25519$ext"
+  [ "$(readlink "$link" || true)" != "$key$ext" ] || continue
+  if [ -e "$link" ] || [ -L "$link" ]; then
+    backup="id_ed25519.backup-$stamp$ext"
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+      echo "~/.ssh/$backup already exists: $link not linked" >&2
+      exit 1
+    fi
+    mv "$link" "$backup"
+    echo "Backed up ~/.ssh/$link to ~/.ssh/$backup"
+  fi
+  ln -s "$key$ext" "$link"
+done
+{{   end -}}
+{{- end -}}
